@@ -2040,10 +2040,10 @@ function makeScrolly(scroller, host, getVH) {
   const vh = getVH(); const sr = scroller === window ? { top: 0 } : scroller.getBoundingClientRect(); let active = false;
   st.secs.forEach((sec, i) => {
    const r = sec.getBoundingClientRect(); const top = r.top - sr.top, h = r.height;
-   if (top > vh * 1.2 || top + h < -vh * .2) return;
    const sl = S.slides[i], m = modeOf(sl), end = st.ends.get(i) || 1200;
+   if (top > vh * 1.2 || top + h < -vh * .2) { if (m === 'scrub' || m === 'step') draw(i, top > 0 ? 0 : 1e9); else if (m === 'trigger' && top > 0) { st.trig.delete(i); } return; }
    if (m === 'none' || !(S.motion.fadeIn || S.motion.slideIn || S.motion.countUp)) { draw(i, 1e9); return; }
-   if (m === 'trigger') { if (!st.trig.has(i)) { if (top < vh * .72) st.trig.set(i, performance.now()); else { draw(i, 0); return; } } const e = performance.now() - st.trig.get(i); if (e < end + 60) { draw(i, e); active = true; } else draw(i, 1e9); return; }
+   if (m === 'trigger') { if (st.trig.has(i) && top > vh * .9) st.trig.delete(i); if (!st.trig.has(i)) { if (top < vh * .72) st.trig.set(i, performance.now()); else { draw(i, 0); return; } } const e = performance.now() - st.trig.get(i); if (e < end + 60) { draw(i, e); active = true; } else draw(i, 1e9); return; }
    const total = h - vh + vh * .8, p = clamp((vh * .8 - top) / total, 0, 1);
    const q = m === 'step' ? stepify(p, stepCount(sl)) : p;
    draw(i, q >= .985 ? 1e9 : q * end);
@@ -2065,13 +2065,30 @@ function setView(v) {
 }
 function scrollEmbedCode() {
  const id = 'igs' + uid(), orig = S.ratio; const sets = [[S.ratio, 'd']]; if (S.ratio === '16:9') sets.push(['4:5', 'm']);
+ const animOn = S.motion.fadeIn || S.motion.slideIn || S.motion.countUp;
  let body = '';
- sets.forEach(([r, k]) => { S.ratio = r; body += `<div class="igs-${k}">${S.slides.map((sl, i) => `<div class="igs-sec">${stripEd(slideSVG(sl, i, S.slides.length, { css: true, idp: id + k + i })).replace('<svg ', '<svg style="width:100%;height:auto;display:block" ')}</div>`).join('\n')}</div>`; });
+ sets.forEach(([r, k]) => { S.ratio = r; body += `<div class="igs-${k}">${S.slides.map((sl, i) => { const m = animOn ? modeOf(sl) : 'none'; const n = m === 'step' ? stepCount(sl) : 1; const h = m === 'scrub' ? 210 : m === 'step' ? Math.round(75 * n + 90) : m === 'trigger' ? 105 : 0; return `<div class="igs-sec" data-m="${m}" data-n="${n}"${h ? ` style="height:${h}vh"` : ''}><div class="igs-pin">${stripEd(slideSVG(sl, i, S.slides.length, { css: true, idp: id + k + i })).replace('<svg ', '<svg style="width:100%;height:auto;max-height:92vh;display:block" ')}</div></div>`; }).join('\n')}</div>`; });
  S.ratio = orig;
  const [W] = RATIOS[S.ratio];
- const css = `<style>#${id}{max-width:${Math.min(W, 900)}px;margin:0 auto}#${id} .igs-sec{margin:0 0 7vh}#${id} .igs-sec:not(.in) *{animation-play-state:paused!important}${sets.length > 1 ? `#${id} .igs-m{display:none}@media (max-width:700px){#${id} .igs-d{display:none}#${id} .igs-m{display:block}}` : ''}</style>`;
+ const css = `<style>#${id}{max-width:${Math.min(W, 900)}px;margin:0 auto}#${id} .igs-sec{position:relative}#${id} .igs-sec[data-m=none]{margin:0 0 7vh}#${id} .igs-pin{position:sticky;top:0;height:100vh;height:100svh;display:flex;align-items:center;justify-content:center}#${id} .igs-sec[data-m=none] .igs-pin{position:static;height:auto}#${id}:not(.igs-wa) .igs-sec:not(.in) *{animation-play-state:paused!important}${sets.length > 1 ? `#${id} .igs-m{display:none}@media (max-width:700px){#${id} .igs-d{display:none}#${id} .igs-m{display:block}}` : ''}</style>`;
  const sc = '<scr' + 'ipt>', se = '</scr' + 'ipt>';
- const js = `${sc}(function(){var r=document.getElementById('${id}');function cu(el){var t=el.querySelector('tspan')||el,raw=el.getAttribute('data-cu'),m=raw.match(/\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?/);if(!m)return;var s=m[0],v=parseFloat(s.replace(/,/g,'')),d=(s.split('.')[1]||'').length,c=s.indexOf(',')>=0,t0=performance.now();function f(n){var p=Math.min(1,(n-t0)/1300),e=1-Math.pow(1-p,3),x=(v*e).toFixed(d);if(c){var a=x.split('.');x=Number(a[0]).toLocaleString('en-US')+(a[1]?'.'+a[1]:'')}t.textContent=p<1?raw.slice(0,m.index)+x+raw.slice(m.index+s.length):raw;if(p<1)requestAnimationFrame(f)}requestAnimationFrame(f)}var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');[].forEach.call(e.target.querySelectorAll('[data-cu]'),cu);io.unobserve(e.target)}})},{threshold:.35});[].forEach.call(r.querySelectorAll('.igs-sec'),function(s){io.observe(s)})})();${se}`;
+ // 동작 방식
+ //  - scrub(스크롤 연동): 스크롤 진행률 = 애니메이션 시간 → 위로 올리면 그대로 되감김
+ //  - step(단계별 공개): 진행률을 단계로 나눠 항목이 하나씩 나타나고, 올리면 하나씩 사라짐
+ //  - trigger(도달 시 재생): 화면 72% 지점 도달 시 재생, 위로 벗어나면 처음 상태로 되돌려 다시 내려오면 재생
+ //  - none(정지 화면): 완성 상태
+ const js = `${sc}(function(){var r=document.getElementById('${id}');if(!r)return;var secs=[].slice.call(r.querySelectorAll('.igs-sec')),CU=1300,RE=/\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?/,raf=0,RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;`
+  + `function cl(v){return v<0?0:v>1?1:v}function stp(p,n){var s=p*n,k=Math.min(n-1,Math.floor(s));return(k+cl((s-k-.12)/.5))/n}`
+  + `function cu(el,f){var t=el.querySelector('tspan')||el,raw=el.getAttribute('data-cu'),m=raw.match(RE);if(!m)return;if(f>=1){t.textContent=raw;return}var s=m[0],v=parseFloat(s.replace(/,/g,'')),d=(s.split('.')[1]||'').length,x=(v*(1-Math.pow(1-f,3))).toFixed(d);if(s.indexOf(',')>=0){var a=x.split('.');x=Number(a[0]).toLocaleString('en-US')+(a[1]?'.'+a[1]:'')}t.textContent=raw.slice(0,m.index)+x+raw.slice(m.index+s.length)}`
+  + `if(!r.getAnimations){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');[].forEach.call(e.target.querySelectorAll('[data-cu]'),function(el){var t0=performance.now();(function f(n){var p=cl((n-t0)/CU);cu(el,p);if(p<1)requestAnimationFrame(f)})(t0)});io.unobserve(e.target)}})},{threshold:.35});secs.forEach(function(s){io.observe(s)});return}`
+  + `r.classList.add('igs-wa');`
+  + `function info(s){if(!s._a){var a=s.getAnimations({subtree:true}).filter(function(x){var t=x.effect&&x.effect.getComputedTiming();return t&&isFinite(t.endTime)}),e=0;a.forEach(function(x){x.pause();e=Math.max(e,x.effect.getComputedTiming().endTime)});s._a=a;s._c=[].slice.call(s.querySelectorAll('[data-cu]'));s._e=Math.max(600,e,s._c.length?CU:0);s._t=-1}return s}`
+  + `function seek(s,t){t=Math.max(0,Math.min(t,s._e));var k=Math.round(t/8);if(k===s._t)return;s._t=k;s._a.forEach(function(x){x.currentTime=Math.min(t,x.effect.getComputedTiming().endTime)});var f=cl(t/CU);s._c.forEach(function(el){cu(el,f)})}`
+  + `function upd(){raf=0;var vh=window.innerHeight,act=false;secs.forEach(function(s){if(s.offsetParent===null)return;info(s);var m=s.getAttribute('data-m'),b=s.getBoundingClientRect(),top=b.top,h=b.height;`
+  + `if(m==='none'||RM){seek(s,s._e);return}`
+  + `if(m==='trigger'){if(s._t0!=null&&top>vh*.9)s._t0=null;if(s._t0==null){if(top<vh*.72&&top+h>0)s._t0=performance.now();else{if(top>0)seek(s,0);else seek(s,s._e);return}}var e=performance.now()-s._t0;seek(s,e);if(e<s._e)act=true;return}`
+  + `var p=cl((vh*.8-top)/(h-vh+vh*.8)),q=m==='step'?stp(p,+s.getAttribute('data-n')||1):p;seek(s,q>=.985?s._e:q*s._e)});if(act)raf=requestAnimationFrame(upd)}`
+  + `function go(){if(!raf)raf=requestAnimationFrame(upd)}addEventListener('scroll',go,{passive:true});addEventListener('resize',function(){secs.forEach(function(s){s._a=null});go()});upd()})();${se}`;
  return `${css}<div id="${id}">${body}</div>${js}`;
 }
 
@@ -2499,7 +2516,7 @@ PANES.export = () => `<h2>내보내기</h2><p class="hint">슬라이드는 코�
  <div class="xp">
   <button class="btn" data-act="view" data-v="scroll"><span>스크롤 미리보기<small>가운데 화면에서 실제 스크롤로 연출 확인</small></span>▶</button>
   <button class="btn" data-act="scrollhtml"><span>스크롤리텔링 HTML 파일<small>도달 시 재생·스크롤 연동·단계별 공개 모두 작동 · 모바일에서 4:5로 자동 전환</small></span>↓</button>
-  <button class="btn" data-act="scrollembed"><span>스크롤 임베드 코드 (경량)<small>기사·블로그 본문에 붙여넣기 · 화면에 도달하면 모션·카운트업 재생</small></span>⧉</button>
+  <button class="btn" data-act="scrollembed"><span>스크롤 임베드 코드 (경량)<small>기사·블로그 본문에 붙여넣기 · 스크롤 연동·단계별 공개·되감기 지원</small></span>⧉</button>
  </div>
  <h3>모션 코드로 추출</h3>
  <div class="xp">
@@ -2600,7 +2617,7 @@ function exportScrollHTML() {
  const tag = '<scr' + 'ipt>window.PRESET=' + preset + '</scr' + 'ipt>'; const hi = base.indexOf('</head>'); const html = base.slice(0, hi) + tag + base.slice(hi);
  saveBlob(new Blob([html], { type: 'text/html' }), fname('html', '_scrolly')).then(r => { if (!r) copyText(html, '스크롤리텔링 HTML을 복사했습니다. .html로 저장하세요.'); });
 }
-function showScrollEmbed() { const code = scrollEmbedCode(); S._code = code; S._codeType = 'text/html'; S._codeName = fname('html', '_scroll_embed'); showModal('스크롤 임베드 코드', `<p class="hint">기사·블로그의 HTML 편집 모드에 그대로 붙여넣으세요. 독자가 스크롤해 각 그래프에 도달하면 모션과 숫자 카운트업이 재생됩니다. ${S.ratio === '16:9' ? 'PC는 16:9, 화면 폭 700px 이하는 4:5 레이아웃이 자동으로 보입니다.' : ''} 스크롤 연동·단계별 공개는 ‘스크롤리텔링 HTML 파일’에서 작동합니다. 스크립트를 막는 블로그(예: 네이버 블로그)에서는 재생되지 않습니다.</p><textarea readonly spellcheck="false" style="min-height:280px;font-size:12px;font-family:'JetBrains Mono',monospace;white-space:pre">${esc(code.length > 300000 ? code.slice(0, 300000) + '\n…(복사·저장은 전체)' : code)}</textarea><div class="row" style="margin-top:10px"><button class="btn sm pri" data-act="codecopy">코드 복사 (${(code.length / 1024).toFixed(0)}KB)</button><button class="btn sm" data-act="codesave">파일로 저장</button></div>`); }
+function showScrollEmbed() { const code = scrollEmbedCode(); S._code = code; S._codeType = 'text/html'; S._codeName = fname('html', '_scroll_embed'); showModal('스크롤 임베드 코드', `<p class="hint">기사·블로그의 HTML 편집 모드에 그대로 붙여넣으세요. 슬라이드마다 지정한 스크롤 연출(스크롤 연동·단계별 공개·도달 시 재생)이 작동하며, 위로 스크롤하면 모션과 숫자가 되감깁니다. ${S.ratio === '16:9' ? 'PC는 16:9, 화면 폭 700px 이하는 4:5 레이아웃이 자동으로 보입니다.' : ''} 화면 고정(sticky)을 쓰므로 본문 상위 요소에 overflow:hidden이 있으면 고정이 풀릴 수 있습니다. 스크립트를 막는 블로그(예: 네이버 블로그)에서는 재생되지 않습니다.</p><textarea readonly spellcheck="false" style="min-height:280px;font-size:12px;font-family:'JetBrains Mono',monospace;white-space:pre">${esc(code.length > 300000 ? code.slice(0, 300000) + '\n…(복사·저장은 전체)' : code)}</textarea><div class="row" style="margin-top:10px"><button class="btn sm pri" data-act="codecopy">코드 복사 (${(code.length / 1024).toFixed(0)}KB)</button><button class="btn sm" data-act="codesave">파일로 저장</button></div>`); }
 function exportHTML(app) {
  const base = buildSrc();
  if (app) { saveBlob(new Blob([base], { type: 'text/html' }), '기사_인포그래픽_랩.html').then(r => { if (!r) copyText(base, '앱 HTML을 복사했습니다. index.html로 저장해 올리세요.'); }); return; }
