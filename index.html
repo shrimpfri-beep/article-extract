@@ -295,8 +295,9 @@ const SURN = '김이박최정강조윤장임한오서신권황안송류유전홍
 const AMBIG = new Set(['시장', '대표', '이사', '위원', '후보', '선수', '감독', '코치', '기자', '사장', '실장', '소장', '국장', '부장']);
 const TITLES = '대통령|국무총리|부총리|총리|장관|차관|국회의원|의원|대표이사|대표|위원장|부위원장|회장|부회장|사장|교수|연구위원|선임연구원|수석연구원|연구원|박사|시장|도지사|지사|구청장|군수|청장|원장|총재|감독|코치|선수|대변인|이사장|후보|당선인|국장|실장|본부장|부장|팀장|변호사|검사|판사|부장검사|의장|총장|소장|센터장|이코노미스트|애널리스트|CEO|전 대표|전 의원|씨';
 const ORGSUF = '기술원|진흥원|개발원|평가원|정책원|연구회|보험공단|병원|노동부|위원회|협회|연구원|연구소|공사|공단|은행|그룹|재단|대학교|법원|검찰청|지검|경찰청|경찰서|감사원|기구|부|처|청|계|당|사';
-const ORG_ALLOW = ['국회', '정부', '검찰', '경찰', '감사원', '대통령실', '여당', '야당', '법원'];
-const ORG_BLOCK = new Set(['소위원회', '위원회', '협회', '연구원', '일부', '전부', '내부', '외부', '세부', '간부', '대부', '생태계', '관계', '세계', '단계', '업계', '체계', '한계', '경계', '설계', '통계', '회계', '합계', '집계', '연계', '회사', '기사', '조사', '검사', '감사', '역사', '의사', '인사', '이사', '여사', '변호사', '판사', '본사', '지사', '대사', '당사', '자사', '타사', '정당', '해당', '상당', '담당', '부당', '정부', '사업부', '전국', '보도처', '대처', '출처', '시청', '요청', '신청', '청사', '비공개당', '상대방']);
+const NOT_NAME = new Set(['민주당', '국민의힘', '진보당', '정의당', '혁신당', '지도부', '정부', '국회', '여당', '야당', '대통령', '총리', '의원']);
+const ORG_ALLOW = ['국회', '정부', '검찰', '경찰', '감사원', '대통령실', '여당', '야당', '법원', '대법원', '헌법재판소', '더불어민주당', '국민의힘', '조국혁신당', '개혁신당', '진보당'];
+const ORG_BLOCK = new Set(['지도부', '집행부', '수뇌부', '소위원회', '위원회', '협회', '연구원', '일부', '전부', '내부', '외부', '세부', '간부', '대부', '생태계', '관계', '세계', '단계', '업계', '체계', '한계', '경계', '설계', '통계', '회계', '합계', '집계', '연계', '회사', '기사', '조사', '검사', '감사', '역사', '의사', '인사', '이사', '여사', '변호사', '판사', '본사', '지사', '대사', '당사', '자사', '타사', '정당', '해당', '상당', '담당', '부당', '정부', '사업부', '전국', '보도처', '대처', '출처', '시청', '요청', '신청', '청사', '비공개당', '상대방']);
 const KR = [['서울', 1, 0, '서울특별시|서울시|서울'], ['강원', 2, 0, '강원특별자치도|강원도|강원'], ['인천', 0, 1, '인천광역시|인천시|인천'], ['경기', 1, 1, '경기도|경기'], ['충북', 2, 1, '충청북도|충북'], ['경북', 3, 1, '경상북도|경북'], ['충남', 0, 2, '충청남도|충남'], ['세종', 1, 2, '세종특별자치시|세종시|세종'], ['대전', 2, 2, '대전광역시|대전시|대전'], ['대구', 3, 2, '대구광역시|대구시|대구'], ['울산', 4, 2, '울산광역시|울산시|울산'], ['전북', 1, 3, '전북특별자치도|전라북도|전북'], ['경남', 2, 3, '경상남도|경남'], ['부산', 3, 3, '부산광역시|부산시|부산'], ['광주', 0, 4, '광주광역시|광주'], ['전남', 1, 4, '전라남도|전남'], ['제주', 0, 5, '제주특별자치도|제주도|제주']];
 const COUNTRIES = ['미국', '중국', '일본', '영국', '독일', '프랑스', '한국', '인도', '러시아', '캐나다', '호주', '이탈리아', '스페인', '브라질', '대만', '베트남', '북한', '멕시코', '인도네시아', '사우디', '튀르키예', '네덜란드', '스웨덴', '노르웨이', '싱가포르'];
 const KNOWN = new Set([...KR.flatMap(r => r[3].split('|')), ...COUNTRIES]);
@@ -304,7 +305,7 @@ const UNITS = '퍼센트포인트|%p|%P|％|%|퍼센트|bp|포인트|배|원|달
 const NUM = '\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?';
 const NUM_RX = new RegExp(`(?<![\\d.,A-Za-z])(${NUM})((?:\\s?(?:조|억|만|천)(?:\\s?(?:${NUM})\\s?(?:억|만|천))*))?(?:\\s?(${UNITS}))?(?![A-Za-z])`, 'g');
 const NUM_HI = new RegExp(`(${NUM})((?:\\s?(?:조|억|만|천)(?:\\s?(?:${NUM})\\s?(?:억|만|천))*))?(?:\\s?(${UNITS}))`, 'g');
-const DATE_RX = /(\d{4})\s?년\s?(\d{1,2})\s?월\s?(\d{1,2})\s?일|(\d{4})\s?년\s?(\d{1,2})\s?월(?:\s?(초|중순|하순|말께|말|께))?|(\d{4})\s?년(?:도)?(?:\s?(상반기|하반기|[1-4]\s?분기|초|말))?|(\d{4})\.\s?(\d{1,2})\.\s?(\d{1,2})\.?|(\d{1,2})\s?월\s?(\d{1,2})\s?일|(지난해|작년|올해|내년|지난달|이달|다음 달)/g;
+const DATE_RX = /(\d{4})\s?년\s?(\d{1,2})\s?월\s?(\d{1,2})\s?일|(\d{4})\s?년\s?(\d{1,2})\s?월(?:\s?(초|중순|하순|말께|말|께))?|(\d{4})\s?년(?:도)?(?:\s?(상반기|하반기|[1-4]\s?분기|초|말))?|(\d{4})\.\s?(\d{1,2})\.\s?(\d{1,2})\.?|(\d{1,2})\s?월\s?(\d{1,2})\s?일|(지난달|이달|다음 달|지난|오는)\s?(\d{1,2})\s?일|(지난해|작년|올해|내년|지난달|이달|다음 달)/g;
 const PART = /(으로써|으로서|에서는|에게서|으로는|이라는|라는|에서|에게|으로|부터|까지|보다|처럼|만큼|이나|이며|이고|과는|와는|에는|에도|은|는|이|가|을|를|의|에|와|과|도|로|만)$/;
 const SUBJ = /^(.{2,}?)(은|는|이|가|도)$/;
 const VERB = /(다|았고|었고|했고|였고|됐고|졌고|났고|왔고|갔고|섰고|렸고|켰고|웠고|이고|하고|되고|으며|하며|이며|되며|보면|하면|따르면|면서|해서|어서|아서|는데|지만|도록|던|된|할|하는|되는|있는|없는|라며|높은|낮은|많은|적은|같은|뒤|후에)$/;
@@ -373,6 +374,7 @@ function scanLabel(text) {
  return { qual };
 }
 
+function pubDate() { const v = (typeof S !== 'undefined' && S.meta && S.meta.date) || ''; const m = String(v).match(/(\d{4})[-.\/]\s?(\d{1,2})[-.\/]\s?(\d{1,2})/); return m ? { y: +m[1], m: +m[2], d: +m[3] } : null; }
 function analyze(text) {
  const { title, sents } = splitSentences(text);
  const A = { title, sents: sents.map(s => s.t), nums: [], dates: [], people: [], orgs: [], regions: [], quotes: [], ts: [], cats: [], pairs: [], steps: [], vs: null, inv: null, cal: null, list: [], timeline: [], invScore: 0 };
@@ -387,7 +389,8 @@ function analyze(text) {
    else if (m[7]) { d.y = +m[7]; d.part = m[8] || ''; }
    else if (m[9]) { d.y = +m[9]; d.m = +m[10]; d.d = +m[11]; }
    else if (m[12]) { d.m = +m[12]; d.d = +m[13]; d.y = lastYear; d.inh = true; }
-   else d.rel = m[14];
+   else if (m[14]) { const pub = pubDate(); const dd = +m[15]; d.d = dd; d.relDay = m[14]; if (pub) { let y = pub.y, mo = pub.m; if (m[14] === '지난달') mo--; else if (m[14] === '다음 달') mo++; else if (m[14] === '지난' && dd > pub.d) mo--; else if (m[14] === '오는' && dd < pub.d) mo++; if (mo < 1) { mo = 12; y--; } if (mo > 12) { mo = 1; y++; } d.y = y; d.m = mo; d.label = `${y !== pub.y ? y + '년 ' : ''}${mo}월 ${dd}일`; } }
+   else d.rel = m[16];
    if (d.y && (d.y < 1900 || d.y > 2100)) continue;
    if (d.m && (d.m < 1 || d.m > 12)) continue;
    if (d.y && !d.inh) lastYear = d.y;
@@ -477,7 +480,7 @@ function analyze(text) {
  const P1 = new RegExp(`${NAME}\\s${ORGW}\\s(${TITLES})${TEND}|${NAME}\\s?(${TITLES})${TEND}`, 'g');
  const P2 = new RegExp(`${ORGW}\\s${NAME}\\s?(${TITLES})${TEND}`, 'g');
  const ppl = {};
- const addP = (name, role, org, si) => { if (!name || name.length < 2 || name.length > 3) return; if (role === '씨' && name.length !== 3) return; (ppl[name] ||= { name, role, org: '', s: new Set(), n: 0 }); if (org && !ppl[name].org) ppl[name].org = org; if (role && (!ppl[name].role || ppl[name].role === '씨')) ppl[name].role = role; ppl[name].s.add(si); ppl[name].n++; };
+ const addP = (name, role, org, si) => { if (!name || name.length < 2 || name.length > 3) return; if (/(당|부|청|처|회)$/.test(name) || NOT_NAME.has(name)) return; if (role === '씨' && name.length !== 3) return; (ppl[name] ||= { name, role, org: '', s: new Set(), n: 0 }); if (org && !ppl[name].org) ppl[name].org = org; if (role && (!ppl[name].role || ppl[name].role === '씨')) ppl[name].role = role; ppl[name].s.add(si); ppl[name].n++; };
  allTexts.forEach((s, idx) => {
   const si = title ? idx - 1 : idx;
   let m; P1.lastIndex = 0;
@@ -519,6 +522,12 @@ function analyze(text) {
   const rx = /["“]([^"”]{6,240})["”]/g; let m;
   while ((m = rx.exec(s))) {
    const p = A.people.find(p => p.s.includes(si));
+   let qt = m[1].trim(); const qs = qt.split(/(?<=[.!?])\s*/).map(x => x.trim()).filter(Boolean); if (qs.length > 1) qt = qs.find(x => /(다|요|죠|까|니다)[.!?]$/.test(x) && x.length >= 8) || qs[0];
+   const qb = qt.replace(/[.!?…]+$/, '');
+   if (qb.length < 8 || /(는|던|해야|하는|되는|하고|하며|해서|인데|는데|거든|이런|그런|되게|좀)$/.test(qb)) continue;
+   const side = (s.match(/([가-힣]{2,8})\s?측/) || [])[1];
+   if (!p && !side) continue;
+   m = Object.assign([...m], { index: m.index }); m[1] = qt;
    A.quotes.push({ t: m[1].trim(), who: p ? `${p.name} ${p.org ? p.org + ' ' : ''}${p.role === '씨' ? '' : p.role}`.trim() : '', s: si });
   }
  });
@@ -543,7 +552,7 @@ function analyze(text) {
  const relY = { '지난해': -1, '작년': -1, '올해': 0, '내년': 1, '지난달': 0, '이달': 0, '다음 달': 0 };
  const partM = { '상반기': 3, '하반기': 9, '초': 1, '말': 12, '말께': 12, '중순': 0, '하순': 0, '께': 0 };
  const tl = [];
- const evDates = A.dates.filter(d => !pairOf.has(d));
+ const evDates = A.dates.filter(d => !pairOf.has(d) && !d.rel && (d.m || d.part || (d.y && !d.relDay)) && !(d.relDay && !d.m));
  const crowded = new Set();
  A.sents.forEach((s, si) => { const ds = evDates.filter(d => d.s === si && d.m && d.d); if (ds.length >= 3) { crowded.add(si); const f = ds[0], l = ds[ds.length - 1]; const y = f.y ?? baseY; tl.push({ date: `${f.raw} ~ ${l.raw}`, t: fixEnd(s.replace(/[.。]$/, '')), src: s, key: y * 10000 + f.m * 100 + f.d, s: si }); } });
  evDates.filter(d => !(crowded.has(d.s) && d.m && d.d)).forEach(d => {
@@ -560,9 +569,16 @@ function analyze(text) {
   if (ev.replace(/[\d\s월일,]/g, '').length < 5) ev = s.replace(/[.。]$/, '');
   const y = d.y ?? (d.rel ? baseY + (relY[d.rel] ?? 0) : baseY);
   const key = y * 10000 + (d.m || partM[d.part] || 0) * 100 + (d.d || 0) + (d.rel ? 0.5 : 0);
-  tl.push({ date: d.raw, t: ev, src: s, key, s: d.s });
+  tl.push({ date: d.label || d.raw, t: ev, src: s, key, s: d.s });
  });
  A.timeline = tl.sort((a, b) => a.key - b.key).filter((x, i, arr) => !arr.slice(0, i).some(y => y.date === x.date && y.t === x.t));
+ { // 관련도: 제목·핵심 인물·기관 단어가 들어간 사건만 남김
+  const kw = new Set([...((title || '').replace(/\[[^\]]*\]/g, ' ').split(/[\s,·…'"‘’“”]+/).map(w => stripParticle(w)).filter(w => w.length >= 2 && !DROP_W.has(w))), ...A.people.slice(0, 4).map(p => p.name), ...A.orgs.slice(0, 4).map(o => o.name)]);
+  const sc = x => [...kw].filter(k => x.src.includes(k)).length + (x.s <= 2 ? 1 : 0);
+  const hit = A.timeline.filter(x => sc(x) > 0);
+  if (hit.length >= 2) A.timeline = hit;
+  if (A.timeline.length > 6) { const keep = new Set([...A.timeline].sort((a, b) => sc(b) - sc(a)).slice(0, 6)); A.timeline = A.timeline.filter(x => keep.has(x)); }
+ }
  // 캘린더(히트맵)
  const days = A.dates.filter(d => d.y && d.m && d.d);
  if (days.length >= 3) {
@@ -599,7 +615,30 @@ function stripParticle(w) {
  return w;
 }
 const NUMW = /\d/;
+const VSTEM = /^(미치|있|없|받|주|나오|나서|이어지|바라|알리|지키|따르|넘|남|갖|가지|맞|앞두|두|쓰|만들|열리|걸리|모으|보이|부르|살아가|이끌|다루|겪|잃|얻|밝히|드러나|떠나|오르|내리|늘|줄)(는|던|은|을)$/;
+const BROKEN = /(했|됐|겠|었|았|였|졌|하겠|되겠|하|되|지|고|며|는|은|을|를|의|에|와|과|해야|하다|되다|있다|없다)$|(했|됐|겠|었|았|였|졌)\s|\s(하다|되다|있다|없다|않다|한다|된다)(\s|$)/;
+function okBrief(r) { r = String(r || '').trim(); if (!r || r.split(/\s+/).length < 2 && r.length < 6) return false; if (BROKEN.test(r.replace(/\s?\([^)]*\)$/, ''))) return false; return true; }
+function clauseBrief(s, lim = 52) {
+ let t = String(s || '').trim().replace(/\([^)]*\)/g, ' ').replace(/^.*?에 따르면\s*/, '').replace(/\s+/g, ' ').replace(/[.。!]+$/, '');
+ t = t.replace(/^(따라서|다만|물론|한편|이에|또한|특히|그러나|하지만|이어|앞서|아울러|게다가|결국|지금껏)\s/, '');
+ t = t.replace(/(?:다|라|이라)?고\s(밝혔다|말했다|설명했다|전했다|덧붙였다|강조했다|주장했다)$/, '다');
+ if (t.length > lim) { // 길면 절 경계(쉼표·연결어미)에서 자름 — 단어 중간은 자르지 않음
+  const cut = t.slice(0, lim + 8); let b = -1;
+  cut.replace(/(,\s|(?:하며|되며|하고|되고|했고|됐고|으며|지만|으나|는데|면서)\s)/g, (mm, _g, off) => { if (off >= 14) b = off + (mm.startsWith(',') ? 0 : mm.length - 1); return mm; });
+  if (b > 0) t = fixEnd(t.slice(0, b));
+ }
+ const end = x => x.replace(/([가-힣]{2,})(하면서|하며|하고|했고|했으며|했지만)$/, '$1').replace(/([가-힣]{2,})(되면서|되며|되고|됐고|됐으며|됐지만)$/, '$1').replace(/(을|를|이|가)\s(인정|환영|요구|발표|진행|비판|강조|촉구|반대|지적|제기|추진|검토|확정|결정|가동|개최|통과|참여)$/, ' $2').replace(/\s(입장|의견|판단|결정|결론|성명|논평)(을|를)\s(냈다|내놨다|내렸다|밝혔다|표명했다|발표했다)$/, ' $1').replace(/(을|를|이|가)\s([가-힣]{2,})(했다|됐다|하였다|되었다|한다|된다)$/, ' $2$3').replace(/고\s있다$/, '는 중').replace(/\s(것이다|셈이다)$/, ' 것')
+  .replace(/([가-힣]{2,})하겠다$/, '$1 방침').replace(/([가-힣]{2,})(했다|하였다|한다)$/, '$1').replace(/([가-힣]{2,})(됐다|되었다|된다)$/, '$1').replace(/(이기도 하다|이기도 했다)$/, '').replace(/([가-힣]{2,})(이다|였다|이었다)$/, '$1').replace(/것이다$/, '것');
+ return end(end(t)).trim();
+}
 function brief(s, max = 9) {
+ const raw = String(s || '');
+ if (/["“]/.test(raw)) { const r = briefCore(raw, max); if (okBrief(r)) return r; }
+ const nums = (raw.match(/\d[\d,.]*\s?(%|%p|원|명|건|배|곳|개|가구|톤|달러|만|억|조)/g) || []).length;
+ if (nums >= 2) { const r = briefCore(raw, max); if (okBrief(r)) return r; }
+ return clauseBrief(raw, Math.max(30, max * 5)) || briefCore(raw, max);
+}
+function briefCore(s, max = 9) {
  if (!s) return '';
  let t = String(s).trim().replace(/[.。]+$/, '');
  const q = t.match(/["“]([^"”]{2,})["”]/);
@@ -614,7 +653,7 @@ function brief(s, max = 9) {
  t = t.replace(/\([^)]*\)/g, ' ').replace(/^.*?에 따르면\s*/, '').replace(/^(취재|확인|분석) 결과\s*/, '').replace(/\s씨(는|가|를|의|도|와|에게)?(?=\s|$)/g, '')
   .replace(/가장\s(많았|많은|많다|많아|많았고)\S*/g, '최다 ').replace(/가장\s(높았|높은|높다|높아|높았고)\S*/g, '최고 ').replace(/가장\s(낮았|낮은|낮다|낮아|낮았고)\S*/g, '최저 ').replace(/가장\s(적었|적은|적다|적어)\S*/g, '최소 ')
   .replace(/것으로\s(나타났다|집계됐다|조사됐다|분석됐다|파악됐다|알려졌다|전해졌다)/, ' ').replace(/것으로\s(확인됐다|드러났다|밝혀졌다)/, ' ')
-  .replace(/(?:다|라|이라)?고\s(밝혔다|말했다|설명했다|전했다|덧붙였다|강조했다)$/, '');
+  .replace(/([가-힣]{2,})하겠다(?:고|며)?\s(밝혔다|말했다|약속했다|강조했다|덧붙였다)$/, '$1 방침').replace(/(?:다|라|이라)?고\s(밝혔다|말했다|설명했다|전했다|덧붙였다|강조했다)$/, '').replace(/이기도 하다$/, '');
  t = t.replace(/(원|%|명|건|달러|만|억|조|톤|GW|MW|배|곳|개|가구)에서\s/g, '$1 → ');
  t = t.replace(/([가-힣A-Za-z0-9·]+)에서\s((?:[^\s]+\s){0,5}?[^\s]+?)(?:으로|로)\s(재편|이동|전환|바뀌|변화|옮겨|확대|축소|늘|줄|개편)/g, '$1 → $2 $3');
  let out = [], low = new Set(), prevNum = false;
@@ -626,6 +665,8 @@ function brief(s, max = 9) {
   if (prevNum) { const um = w.match(/^(원|달러|유로|엔|명|건|곳|개|배|톤|가구|채|대|점|위)(?:으로|로|에서|에|을|를|이|가|은|는|의|씩|까지|이다|였다)?$/); if (um) { out.push(um[1]); prevNum = false; return; } }
   prevNum = false;
   if (/^순(이었|이다|으로|이며|이고)/.test(w)) { out.push('순'); return; }
+  if (VSTEM.test(w) || /^(하다|한다|했다|된다|됐다|이다|있다|없다|않다|할|될|해야|돼야|하겠다)$/.test(w)) return;
+  { const hm = w.match(/^([가-힣]{2,})(해야|돼야|되어야|하겠|하겠다)$/); if (hm) { out.push(hm[1]); return; } }
   const nv = nominal(w);
   if (nv !== null) { if (nv) { out.push(nv); if (/(한|된|하는|되는|할|될)$/.test(w)) low.add(out.length - 1); } return; }
   const n = stripParticle(w);
@@ -767,11 +808,11 @@ function networkOf(A) {
  A.people.forEach(p => { if (p.org && nodes.some(n => n.id === p.org)) edges.push({ from: p.name, to: p.org, label: '소속' }); });
  for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
   const a = nodes[i], b = nodes[j]; if (edges.some(e => (e.from === a.id && e.to === b.id) || (e.from === b.id && e.to === a.id))) continue;
-  if (a.kind === 'o' && b.kind === 'o' && !A.people.length) { if (a.s.some(s => b.s.includes(s))) edges.push({ from: a.id, to: b.id, label: '함께 언급' }); continue; }
+  if (a.kind === 'o' && b.kind === 'o' && !A.people.length) continue;
   const shared = a.s.filter(s => b.s.includes(s)); if (!shared.length) continue;
   let dir = null;
   shared.forEach(si => { if (dir) return; const t = A.sents[si]; const ia = t.indexOf(a.id), ib = t.indexOf(b.id); if (ia < 0 || ib < 0) return; const [f, sN, fi, se] = ia < ib ? [a, b, ia, ib] : [b, a, ib, ia]; if (!/^(측은|측이|은|는|이|가|도)/.test(t.slice(fi + f.id.length))) return; if (!/^(을|를|에|에게|에 대한|에 대해|의|과|와|로|으로)/.test(t.slice(se + sN.id.length))) return; const v = (t.slice(se + sN.id.length).match(/(고발|고소|제보|수사|압수수색|감사|조사|송금|지시|청탁|계약|발주|수주|임명|해임|기소|지원|인수|투자|협약|요청|비판|반박|소환)/) || [])[1]; if (v) dir = { from: f.id, to: sN.id, label: v, arrow: 'end', style: 'solid', weight: 'normal' }; });
-  edges.push(dir || { from: a.id, to: b.id, label: '함께 언급' });
+  if (dir) edges.push(dir);
  }
  const linked = nodes.filter(n => edges.some(e => e.from === n.id || e.to === n.id));
  if (!edges.length || linked.length < 2) return null;
@@ -806,11 +847,11 @@ function compose(A) {
  }
  let tlSlides = [];
  if (A.timeline.length >= 2) {
-  const per = 5;
+  const per = 6;
   for (let i = 0; i < A.timeline.length && tlSlides.length < 2; i += per) {
    const part = A.timeline.slice(i, i + per);
    if (part.length < 2 && tlSlides.length) { tlSlides[tlSlides.length - 1].timeline.push(...part.map(x => ({ date: x.date, text: brief(x.t), full: x.t }))); continue; }
-   tlSlides.push(mkSlide('timeline', { title: inv ? '사건 경과 기록' : '시간순 주요 경과', subtitle: tlSlides.length ? '(이어서)' : '', timeline: part.map(x => ({ date: x.date, text: brief(x.t), full: x.t })), reason: `날짜가 붙은 사건 ${A.timeline.length}건(${A.timeline[0].date} ~ ${A.timeline[A.timeline.length - 1].date})을 시간순으로 정렬했습니다. 문장은 원문 절 그대로, 연결 어미만 종결형으로 바꿨습니다.`, src: [...new Set(part.map(x => x.s))] }));
+   tlSlides.push(mkSlide('timeline', { title: inv ? '사건 경과 기록' : '시간순 주요 경과', subtitle: '', timeline: part.map(x => ({ date: x.date, text: brief(x.t), full: x.t })), reason: `날짜가 붙은 사건 ${A.timeline.length}건(${A.timeline[0].date} ~ ${A.timeline[A.timeline.length - 1].date})을 시간순으로 정렬했습니다. 문장은 원문 절 그대로, 연결 어미만 종결형으로 바꿨습니다.`, src: [...new Set(part.map(x => x.s))] }));
   }
  }
  const cmpSrc = inv && A.inv ? A.inv : (A.vs || A.inv);
@@ -819,11 +860,11 @@ function compose(A) {
  const rt = extractRoutes(A);
  const routeSlide = rt ? mkSlide('route', { title: inv ? '이동 경로' : '위치·거리 관계', route: { nodes: rt.nodes, links: rt.links }, reason: `장소 ${rt.nodes.length}곳과 거리·이동 표현 ${rt.links.length}건이 있습니다. 좌표 지도에 화살표로 놓으면 방향과 거리를 한눈에 봅니다(기사에 거리가 없으면 직선거리 ≈ 계산값).`, src: rt.src }) : null;
  const net = networkOf(A);
- const netSlide = net ? mkSlide('network', { title: inv ? '인물·기관 관계 추적' : '주요 인물·기관 관계', network: net, reason: `인물 ${net.nodes.filter(n => n.kind === 'p').length}명·기관 ${net.nodes.filter(n => n.kind === 'o').length}곳, 관계 ${net.links.length}개(‘기관 + 이름 + 직함’ 표기는 소속, 그 밖에는 같은 문장 언급).` }) : null;
+ const netSlide = net ? mkSlide('network', { title: inv ? '인물·기관 관계 추적' : '주요 인물·기관 관계', network: net, reason: `인물 ${net.nodes.filter(n => n.kind === 'p').length}명·기관 ${net.nodes.filter(n => n.kind === 'o').length}곳, 관계 ${net.links.length}개(‘기관 + 이름 + 직함’ 표기는 소속, 그 밖에는 원문 동사로 확인된 관계만).` }) : null;
  const orgP = {}; A.people.forEach(p => { if (p.org) (orgP[p.org] ||= []).push(`${p.name} ${p.role === '씨' ? '' : p.role}`.trim()); });
  const hierSlide = Object.keys(orgP).length >= 2 ? mkSlide('hierarchy', { title: inv ? '관련 조직 계통' : '조직·인물 구조', hierarchy: { name: clip((A.title || '기사').split(/…|\.\.\./)[0], 22), children: Object.entries(orgP).slice(0, 5).map(([o, ps]) => ({ name: o, children: ps.slice(0, 3).map(n => ({ name: n })) })) }, reason: `기관 ${Object.keys(orgP).length}곳과 소속 인물을 상하 구조로 정리했습니다.` }) : null;
  const quoteSlide = A.quotes.length ? mkSlide('list', { kind: 'quote', title: '주요 발언', points: A.quotes.slice(0, 4).map(q => ({ title: q.who || (((A.sents[q.s] || '').match(/([가-힣]{2,8})\s?측/) || [])[1] ? A.sents[q.s].match(/([가-힣]{2,8})\s?측/)[1] + ' 측' : ''), desc: brief(q.t, 8), full: `“${q.t}”` })), reason: `직접 인용 ${A.quotes.length}건을 원문 그대로 옮겼습니다.`, src: A.quotes.map(q => q.s), quote: true }) : null;
- const listSlide = A.list.length >= 3 ? mkSlide('list', { kind: 'facts', title: inv ? '확인된 핵심 팩트' : '핵심 요약', points: A.list.slice(0, 5).map(t => ({ title: '', desc: brief(t), full: t })), reason: '숫자·날짜·주요 표현이 많이 담긴 핵심 문장을 원문 그대로 골랐습니다.' }) : null;
+ const listSlide = A.list.length >= 3 ? mkSlide('list', { kind: 'facts', title: inv ? '확인된 핵심 팩트' : '핵심 요약', points: A.list.map(t => ({ title: '', desc: brief(t), full: t })).filter(p => p.desc.length <= 64 && !/(냐|느냐|는지|며|고|는데|지만|으나|면서)$/.test(p.desc)).slice(0, 5), reason: '숫자·날짜·주요 표현이 많이 담긴 핵심 문장을 원문 그대로 골랐습니다.' }) : null;
  const order = inv ? [...tlSlides, netSlide, routeSlide, cmpSlide, ...chartSlides, mapSlide, hierSlide, procSlide, quoteSlide, listSlide] : [...chartSlides, mapSlide, routeSlide, cmpSlide, ...tlSlides, procSlide, netSlide, hierSlide, quoteSlide, listSlide];
  order.filter(Boolean).forEach(s => slides.push(s));
  const fixLog = [];
@@ -889,7 +930,7 @@ function findingTitle(type, d, fallback) {
 }
 const GENERIC = new Set(['숫자로 보는 핵심', '숫자로 본 사건', '데이터 차트', '핵심 요약', '빅넘버 KPI', '지역 지도', '시도별 현황', '지역별 분포', ...LAYOUTS.map(l => l.name), ...LAYOUTS.map(l => l.inv), ...CHARTS.map(c => c.name + ' 차트')]);
 const isGenericTitle = (s) => GENERIC.has((s.title || '').trim()) || /등 \d+개 항목/.test(s.title || '') || /(별|항목) (비교|비중|프로필)$/.test(s.title || '');
-const FUT = /(예정|전망|계획|방침|추진할|검토 중|검토하고|앞으로|향후|내년|다음 달|할 계획|하기로)/;
+const FUT = /(예정이다|예정|전망이다|계획이다|방침이다|추진할|검토 중|검토하고|향후 일정|내년|다음 달|오는 \d{1,2}일|할 계획|하기로)/;
 const ORDER = {
  inv: ['cover', 'summary', 'timeline', 'network', 'route', 'comparison', 'contrast', 'bignumber', 'stat', 'map', 'insight', 'hierarchy', 'process', 'quote', 'facts', 'next', 'method'],
  std: ['cover', 'summary', 'contrast', 'bignumber', 'stat', 'map', 'route', 'insight', 'timeline', 'comparison', 'process', 'network', 'hierarchy', 'quote', 'facts', 'next', 'method']
@@ -955,10 +996,19 @@ function refine(slides, A, g, log) {
  // 6) 3줄 요약 (BLUF) — 표지 리드는 요약으로 옮김
  const past = A.timeline.filter(x => !FUT.test(x.src)), futS = A.sents.map((t, i) => ({ t, i })).filter(o => FUT.test(o.t));
  const bl = [];
- if (lead) bl.push({ title: inv ? '무엇이' : '핵심', desc: brief(lead, 10), full: lead });
- if (past.length) { const e = past[past.length - 1]; bl.push({ title: inv ? '어디까지' : '경과', desc: `${e.date} ${brief(e.t, 8)}`, full: `${e.date} ${e.t}` }); }
+ const OPN = /\[(사설|칼럼|기고|시론|시평|논단|포럼|오피니언|기자수첩|데스크[^\]]*|기자의 눈)\]|칼럼|사설/i;
+ if (OPN.test(A.title || '')) { // 의견 기사: 사안 · 질문 · 주장
+  const ev = lead || A.sents.find(t => /\d{1,2}일|\d{4}년/.test(t));
+  const qn = A.sents.find(t => /(는가|인가|을까|ㄹ까|는지|나)[.?？]?$|\?$/.test(t.trim()));
+  const cl = [...A.sents].reverse().find(t => /(해야 한다|돼야 한다|되어야 한다|받아야 한다|필요하다|바란다|않아야 한다|말아야 한다|존중받아야)/.test(t));
+  if (ev) bl.push({ title: '사안', desc: brief(ev, 12), full: ev });
+  if (qn) bl.push({ title: '질문', desc: clauseBrief(qn, 60), full: qn });
+  if (cl) bl.push({ title: '주장', desc: brief(cl, 12), full: cl });
+ }
+ if (!bl.length && lead) bl.push({ title: inv ? '무엇이' : '핵심', desc: brief(lead, 10), full: lead });
+ if (bl.length >= 3) { } else if (past.length) { const e = past[past.length - 1]; bl.push({ title: inv ? '어디까지' : '경과', desc: `${e.date} ${brief(e.t, 8)}`, full: `${e.date} ${e.t}` }); }
  else if (A.list[1] && A.list[1] !== lead) bl.push({ title: '근거', desc: tsBrief(A, A.list[1]), full: A.list[1] });
- if (futS.length) bl.push({ title: '향후', desc: brief(futS[futS.length - 1].t, 9), full: futS[futS.length - 1].t });
+ if (bl.length >= 3) { } else if (futS.length) bl.push({ title: '향후', desc: brief(futS[futS.length - 1].t, 9), full: futS[futS.length - 1].t });
  else if (A.inv || A.vs) { const c = A.inv || A.vs; bl.push({ title: '쟁점', desc: `${brief(c.l[0], 5)} ↔ ${brief(c.r[0], 5)}`, full: `${c.l[0]} / ${c.r[0]}` }); }
  else if (A.quotes.length) { const q = A.quotes[0]; bl.push({ title: '진단', desc: `${q.who ? q.who.split(' ')[0] + ': ' : ''}${brief(q.t, 8)}`, full: A.sents[q.s] }); }
  else if (A.list[2]) bl.push({ title: '추가 근거', desc: tsBrief(A, A.list[2]), full: A.list[2] });
@@ -2099,12 +2149,13 @@ const S = {
  tab: 'input', article: '', url: '', A: null, slides: [], cur: 0, themeId: 'newsroom', accent: '', ratio: '1:1', aiRecommend: true,
  showTopIndicator: true, footerCaption: '', marqueeText: '',
  motion: { fadeIn: !RM, slideIn: !RM, stagger: true, countUp: !RM, marquee: false, parallax: !RM, easing: 'expo', speed: 'normal' },
- report: null, caption: '', meta: null, edit: true, apSec: 5, videoSec: 4, videoScope: 'all', textMode: 'word', imgFmt: 'png', imgScale: 1, profile: 'report', minimal: true, view: 'slide', extractServer: ''
+ report: null, caption: '', meta: null, edit: true, apSec: 5, videoSec: 4, videoScope: 'all', textMode: 'word', imgFmt: 'png', imgScale: 1, profile: 'report', minimal: true, view: 'slide', extractServer: 'https://article-extract.hamzzi2026.workers.dev'
 };
 const SAVE_KEYS = ['tab', 'article', 'url', 'slides', 'cur', 'themeId', 'accent', 'ratio', 'aiRecommend', 'showTopIndicator', 'footerCaption', 'marqueeText', 'motion', 'report', 'caption', 'meta', 'apSec', 'videoSec', 'videoScope', 'textMode', 'imgFmt', 'imgScale', 'profile', 'minimal', 'extractServer'];
 const cleanSlides = arr => (arr || []).map(s => { const { _pos, _posKey, ...x } = s; return x; });
 function save() { try { const o = {}; SAVE_KEYS.forEach(k => o[k] = k === 'slides' ? cleanSlides(S.slides) : S[k]); localStorage.setItem('igl2-state', JSON.stringify(o)); } catch (e) { } }
-function load() { try { const j = JSON.parse(localStorage.getItem('igl2-state') || 'null'); if (j) { Object.assign(S, j); S.motion = { ...S.motion, ...(j.motion || {}) }; } } catch (e) { } }
+function load() { try { const j = JSON.parse(localStorage.getItem('igl2-state') || 'null'); if (j) { Object.assign(S, j); S.motion = { ...S.motion, ...(j.motion || {}) }; } } catch (e) { } if (!S.extractServer) S.extractServer = DEFAULT_SRV; }
+const DEFAULT_SRV = 'https://article-extract.hamzzi2026.workers.dev';
 function guideSlides() {
  return [mkSlide('cover', { badge: '인포그래픽 스튜디오', caseTag: 'READY · 기사 링크 또는 원문 입력 대기', title: '기사 링크(URL) 또는 원문을 입력해 정밀 인포그래픽을 만드세요', subtitle: '왼쪽 패널에서 링크를 넣거나 원문을 붙여넣은 뒤 [기사 분석 & 인포그래픽 생성]을 누르면 수치·타임라인·대조·관계망·지도가 자동 구성됩니다.', kpis: [{ label: '인포그래픽 유형', value: LAYOUTS.length + '종' }, { label: 'SVG 차트 엔진', value: CHARTS.length + '종' }, { label: '스크롤 연출', value: '3종' }] })];
 }
@@ -2153,6 +2204,8 @@ function toggleAutoplay(force) {
 // 7. URL 본문 추출 & 노이즈 정제 (pro.html 파이프라인 강화)
 // =====================================================================
 const NOISE_LINE = /^(Title:|URL Source:|Markdown Content:|Published Time:|Copyright|ⓒ|©|저작권자|무단\s?전재|재배포\s?금지|구독|좋아요|댓글|공유하기|글자\s?크기|프린트|인쇄|기사\s?제보|제보하기|많이 본|관련\s?기사|추천\s?기사|이 기사를|기자\s?프로필|기자의 다른|Advertisement|광고|AD$|입력\s*:?\s*\d{4}|수정\s*:?\s*\d{4}|업데이트\s*\d{4}|사진\s?=|▶|☞|■\s?관련|\[관련|\[사진|\[영상|<저작권)/;
+const STOP_LINE = /^(이 기사를 공유합니다|다른\s?기사\s?보기|기자의 다른 기사|관련\s?기사|취재 및 근거|많이 본 뉴스|추천\s?기사|댓글\s?\d*|저작권자\s?©|Copyright)/i;
+const NAV_NOISE = /(바로가기|글자\s?크기로 변경|기사의 본문 내용은|광고윤리강령|고충처리인|정정·?반론보|개인정보\s?처리방침|청소년\s?보호정책|이메일\s?무단\s?수집|기사\s?검색|전체\s?메뉴|로그인|회원가입|매체정보|구독\s?신청|PC\s?버전|모바일\s?버전|많이 본 뉴스|최신\s?기사|SNS\s?퍼가기|URL\s?복사|카카오톡\s?공유|페이스북\s?공유)/;
 function sanitizeArticleText(raw) {
  if (!raw) return '';
  const seen = new Set();
@@ -2169,8 +2222,9 @@ function sanitizeArticleText(raw) {
   .replace(/\b(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{10,}\b/g, ' ')
   .split('\n')
   .map(line => line.replace(/\s+/g, ' ').replace(/^[*\-•·>]+\s*/, '').trim())
+  .filter((line, i, arr) => { if (arr._cut == null) arr._cut = arr.findIndex((l, k) => k > 2 && STOP_LINE.test(l.replace(/\s+/g, ' ').replace(/^[*\-•·>]+\s*/, '').trim())); return arr._cut < 0 || i < arr._cut; })
   .filter(line => {
-   if (!line || NOISE_LINE.test(line)) return false;
+   if (!line || NOISE_LINE.test(line) || NAV_NOISE.test(line) || (line.match(/바로가기/g) || []).length >= 2) return false;
    if (/^[가-힣]{2,4}\s?(기자|특파원|논설위원)$/.test(line)) return false;
    const ko = (line.match(/[가-힣]/g) || []).length;
    if (ko < 6) return false;
