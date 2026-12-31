@@ -362,8 +362,12 @@ const COUNTRIES = ['미국', '중국', '일본', '영국', '독일', '프랑스'
 const KNOWN = new Set([...KR.flatMap(r => r[3].split('|')), ...COUNTRIES]);
 const UNITS = '퍼센트포인트|%p|%P|％|%|퍼센트|bp|포인트|배|원|달러|유로|엔|위안|명|가구|세대|곳|개사|개국|개소|개월|개|건|채|척|톤|kg|km|㎞|㎡|평|세|살|시간|분기|분|초|주|일|년|회|차례|위|표|석|마리|권|편|점|℃|mm|TWh|GWh|kWh|GW|MW|kW|ha|가지|종|층|대';
 const NUM = '\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?';
-const NUM_RX = new RegExp(`(?<![\\d.,A-Za-z])(${NUM})((?:\\s?(?:[십백천]?(?:조|억|만)|천)(?:\\s?(?:${NUM})\\s?(?:[십백천]?(?:억|만)|천))*))?(?:\\s?(${UNITS}))?(?![A-Za-z])`, 'g');
-const NUM_HI = new RegExp(`(${NUM})((?:\\s?(?:[십백천]?(?:조|억|만)|천)(?:\\s?(?:${NUM})\\s?(?:[십백천]?(?:억|만)|천))*))?(?:\\s?(${UNITS}))`, 'g');
+// 만·억 뒤에 이어지는 끝자리: 31만2000명, 1만 5,300가구. 연도(30만 2025년)·나이(20만 30대)와 섞이지 않게 셈 단위 앞에서만, 띄어 썼으면 3자리 이상만
+const REST_U = '(?:여\\s?)?(?:원|달러|유로|엔|위안|명|가구|세대|곳|개(?!월|년)|건|채|척|톤|kg|km|㎞|㎡|평|석|마리|권|편|표|대|회|TWh|GWh|kWh|GW|MW|kW|ha|t)';
+const REST = `(?:(?:\\d,\\d{3}|\\d{1,4})|\\s(?:\\d,\\d{3}|\\d{3,4}))(?=\\s?${REST_U})`;
+const MAG = `\\s?(?:[십백천]?(?:조|억|만)|천)(?:\\s?(?:${NUM})\\s?(?:[십백천]?(?:억|만)|천))*(?:${REST})?`;
+const NUM_RX = new RegExp(`(?<![\\d.,A-Za-z])(${NUM})(${MAG})?(?:\\s?(${UNITS}))?(?![A-Za-z])`, 'g');
+const NUM_HI = new RegExp(`(${NUM})(${MAG})?(?:\\s?(${UNITS}))`, 'g');
 const DATE_RX = /(\d{4})\s?년\s?(\d{1,2})\s?월\s?(\d{1,2})\s?일|(\d{4})\s?년\s?(\d{1,2})\s?월(?:\s?(초|중순|하순|말께|말|께))?|(\d{4})\s?년(?:도)?(?:\s?(상반기|하반기|[1-4]\s?분기|초|말))?|(\d{4})\.\s?(\d{1,2})\.\s?(\d{1,2})\.?|(\d{1,2})\s?월\s?(\d{1,2})\s?일|(지난달|이달|다음 달|지난|오는)\s?(\d{1,2})\s?일|(지난해|작년|올해|내년|지난달|이달|다음 달)/g;
 const PART = /(으로써|으로서|에서는|에게서|으로는|이라는|라는|에서|에게|으로|부터|까지|보다|처럼|만큼|이나|이며|이고|과는|와는|에는|에도|은|는|이|가|을|를|의|에|와|과|도|로|만)$/;
 const SUBJ = /^(.{2,}?)(은|는|이|가|도)$/;
@@ -915,7 +919,7 @@ function networkOf(A) {
  return { nodes: linked.map(({ id, role, kind, icon }) => ({ id, role, kind, ...(icon ? { icon } : {}) })), links: edges.slice(0, 16) };
 }
 // 두 값 비교: 표기(‘674억 원’·‘280%’)를 수로 읽고 차이를 정확히 계산
-const PV_RX = new RegExp(`([-−])?\\s?(${NUM})((?:\\s?(?:[십백천]?(?:조|억|만)|천)(?:\\s?(?:${NUM})\\s?(?:[십백천]?(?:억|만)|천))*))?\\s?([^\\d\\s(),]*)`);
+const PV_RX = new RegExp(`([-−])?\\s?(${NUM})(${MAG})?\\s?([^\\d\\s(),]*)`);
 function pval(raw) { const m = String(raw ?? '').match(PV_RX); if (!m) return null; const k = korNum(m[2], (m[3] || '').trim()); return { num: k.num * (m[1] ? -1 : 1), unit: (m[4] || '').replace('％', '%').replace(/^퍼센트포인트$|^%P$/, '%p').replace(/^퍼센트$/, '%'), dec: (m[2].split('.')[1] || '').length }; }
 function exactFmt(v, unit) { // 반올림 없이 조·억·만 단위로 풀어 씀
  if (/^%/.test(unit)) return `${v.toLocaleString('ko-KR', { maximumFractionDigits: 6 })}%p`;
@@ -1675,7 +1679,7 @@ function fitBox(text, max, min, weight, w, h, lh = 1.4) {
  return fit(text, min, min * .85, weight, w, Math.max(1, Math.floor(h / (min * lh))));
 }
 // 문장 안에 있는 표기 그대로 핵심값 하나를 뽑음(금액 → 다른 수치 → 날짜)
-const KEY_RX = /(?:(?<![\d가-힣A-Za-z%])[+−-])?\d[\d,.]*(?:\s?[십백천]?(?:조|억|만)|\s?천)?(?:\s?\d[\d,]*\s?[천]?(?:억|만))*\s?(?:%p|%|원|달러|명|가구|세대|건|곳|㎡|층|배|시간|톤|km)/g;
+const KEY_RX = new RegExp(`(?:(?<![\\d가-힣A-Za-z%])[+−-])?(?<![\\d.,조억만천]|[조억만천]\\s)\\d[\\d,.]*(?:${MAG})?\\s?(?:여\\s?)?(?:%p|%|원|달러|명|가구|세대|건|곳|㎡|층|배|시간|톤|km)`, 'g');
 function keyOf(t) { // 계산 결과(= 뒤) → ‘A에서 B로’의 B → 금액 → 다른 수치 → 날짜
  t = String(t || '').replace(/\s+/g, ' '); const eq = t.match(/= ?([+−-]?\d[\d,.]*%p?)\s*$/); if (eq) return eq[1];
  const ms = [...t.matchAll(KEY_RX)].map(m => ({ v: m[0].trim(), a: m.index, b: m.index + m[0].length })); if (!ms.length) { const d = t.match(/\d{4}년(?:\s?\d{1,2}월)?(?:\s?\d{1,2}일)?/); return d ? d[0] : ''; }
@@ -2891,7 +2895,7 @@ PANES.export = () => `<h2>내보내기</h2><p class="hint">슬라이드는 코�
  <h3>모션 코드로 추출</h3>
  <div class="xp">
   <button class="btn" data-act="code" data-v="motion"><span>모션 SVG 코드 (현재 슬라이드)<small>CSS 애니메이션 내장 · 웹페이지·노션 임베드·img 태그에서 재생</small></span>⧉</button>
-  <button class="btn" data-act="code" data-v="embed"><span>임베드 HTML 코드 (전체 슬라이드)<small>붙여넣으면 모션·자동 넘김·화살표 작동 · 외부 파일 없음</small></span>⧉</button>
+  <button class="btn" data-act="code" data-v="embed"><span>임베드 HTML 코드 (전체 슬라이드)<small>화면에 보일 때 시작 · 자동 넘김·무한 반복 · 벗어나면 멈춤</small></span>⧉</button>
   <button class="btn" data-act="code" data-v="static"><span>정지 SVG 코드 (현재 슬라이드)<small>디자인 툴(피그마·일러스트) 붙여넣기용</small></span>⧉</button>
   <button class="btn" data-act="html"><span>독립 HTML 파일 (모션 뷰어)<small>카운트업 포함 전체 모션 · 더블클릭으로 재생</small></span>↓</button>
  </div>
@@ -3342,6 +3346,8 @@ async function exportZIP() {
 }
 const stripEd = s => s.replace(/ data-ed="[^"]*"/g, '');
 function embedCode() { // 장면을 옆으로 이어 붙여 밀어 넘기는 무한 루프. 첫 장면의 복제본을 맨 뒤에 두고, 다음 이동 직전에 첫 장면으로 되돌림
+ // 시작·멈춤: 절반쯤 보이면 시작, 거의 벗어나면 멈춤, 완전히 벗어나면 보던 장면을 처음 상태로 돌려 놓고 다시 보일 때 재생
+ // 머무는 시간: 넘김 간격과 (그 장면의 마지막 모션 + 2초) 중 긴 쪽. 1장이면 같은 간격으로 모션만 반복
  const n = S.slides.length, [W, H] = RATIOS[S.ratio], id = 'igm' + uid(), wide = W > H, T = themeOf(), hold = Math.max(2, S.apSec) * 1000;
  const svgs = S.slides.map((sl, i) => stripEd(slideSVG(sl, i, n, { css: true, idp: id + i })));
  const mq = S.motion.marquee ? 58 * (wide ? H / 860 : Math.min(W, H) / 1080) / W * 100 : 0; // 하단 띠 위로 점을 올림
@@ -3355,6 +3361,7 @@ ${q} .igm-s>svg{width:100%;height:100%;display:block}
 ${q} .igm-d{position:absolute;left:0;right:0;bottom:calc(${mq.toFixed(2)}cqw + .5cqw);display:flex;justify-content:center;gap:.6cqw;pointer-events:none}
 ${q} .igm-d i{width:max(4px,.55cqw);height:max(4px,.55cqw);border-radius:99px;background:${T.mut};opacity:.4;transition:width .35s,opacity .35s}
 ${q} .igm-d i.on{width:max(12px,1.8cqw);background:${T.accent};opacity:1}
+${q}.igm-w .igm-s *{animation-play-state:paused!important}
 @media (prefers-reduced-motion:reduce){${q} .igm-t{transition:none}}
 </style>
 <div class="igm-t">
@@ -3362,18 +3369,29 @@ ${svgs.map(s => `<div class="igm-s">${s}</div>`).join('\n')}
 </div>
 ${n > 1 ? `<div class="igm-d" aria-hidden="true">${svgs.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div>` : ''}
 </div>
-${n > 1 ? `${sc}(function(){var r=document.getElementById('${id}'),t=r.querySelector('.igm-t'),s=t.querySelectorAll('.igm-s'),d=r.querySelectorAll('.igm-d i'),n=s.length,i=0;
-var c=s[0].cloneNode(true);c.setAttribute('aria-hidden','true');t.appendChild(c);s=t.querySelectorAll('.igm-s');
+${sc}(function(){var r=document.getElementById('${id}');if(!r)return;var t=r.querySelector('.igm-t'),s=t.querySelectorAll('.igm-s'),d=r.querySelectorAll('.igm-d i'),n=s.length,i=0,on=false,tm=0,H=${hold};
+var RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(n>1){var c=s[0].cloneNode(true);c.setAttribute('aria-hidden','true');t.appendChild(c);s=t.querySelectorAll('.igm-s')}
 function move(k){t.style.transform='translateX(-'+k*100+'%)'}
-setInterval(function(){if(document.hidden)return;
-if(i===n){t.style.transition='none';i=0;move(0);void t.offsetWidth;t.style.transition=''}
-i++;var g=s[i].firstElementChild;s[i].replaceChild(g.cloneNode(true),g);move(i);for(var k=0;k<n;k++)d[k].className=k===i%n?'on':''},${hold})})();</scr` + `ipt>` : ''}`;
+function home(){if(n>1&&i===n){t.style.transition='none';i=0;move(0);void t.offsetWidth;t.style.transition=''}}
+function again(){var g=s[i].firstElementChild;s[i].replaceChild(g.cloneNode(true),g)}
+function stay(){var e=0,g=s[i];if(g.getAnimations)g.getAnimations({subtree:true}).forEach(function(a){var x=a.effect&&a.effect.getComputedTiming().endTime;if(isFinite(x))e=Math.max(e,x)});return Math.max(H,e+2000)}
+function wait(){clearTimeout(tm);if(on&&!document.hidden&&(n>1||!RM))tm=setTimeout(next,stay())}
+function next(){home();if(n>1){i++;again();move(i);for(var k=0;k<n;k++)d[k].className=k===i%n?'on':''}else again();wait()}
+function play(){if(on)return;on=true;r.classList.remove('igm-w');wait()}
+function stop(){on=false;clearTimeout(tm)}
+document.addEventListener('visibilitychange',wait);
+if(!window.IntersectionObserver){play();return}
+r.classList.add('igm-w');
+new IntersectionObserver(function(es){var e=es[es.length-1],v=e.intersectionRatio,b=e.rootBounds,h=e.intersectionRect.height;
+if(!e.isIntersecting){stop();if(!r.classList.contains('igm-w')){home();again();r.classList.add('igm-w')}}
+else if(v>=(b?.5:.3)||(b&&h>=b.height*.5))play();else if(v<.2&&!(b&&h>=b.height*.3))stop()},{threshold:[0,.05,.1,.15,.2,.25,.3,.35,.4,.45,.5,.6,.7,.8,.9,1]}).observe(r)})();</scr` + `ipt>`;
 }
 function showCode(kind) {
  const sl = S.slides[S.cur]; if (!sl) return;
  let code = '', type = 'image/svg+xml', name = fname('svg', `_${pad2(S.cur + 1)}`), note = '', prev = '';
  if (kind === 'motion') { code = stripEd(slideSVG(sl, S.cur, S.slides.length, { css: true, idp: 'm' + S.cur })); name = fname('svg', `_${pad2(S.cur + 1)}_motion`); note = '페이드·슬라이드·막대 성장·선 그리기·노드 등장·마키가 CSS로 들어 있습니다. 웹페이지에 붙여넣거나 .svg로 저장해 img 태그로 쓰면 재생됩니다. 숫자 카운트업은 CSS로 만들 수 없어 독립 HTML·영상에서만 재생됩니다.'; prev = code; }
- if (kind === 'embed') { code = embedCode(); type = 'text/html'; name = fname('html', '_embed'); note = `전체 ${S.slides.length}장이 한 덩어리 코드입니다. 블로그·웹페이지 HTML 편집기에 붙여넣으면 모션, ${S.apSec}초마다 옆으로 밀려 넘어가며 끝없이 반복됩니다(최대 폭 ${RATIOS[S.ratio][0] > RATIOS[S.ratio][1] ? 1920 : 860}px, 스크립트를 허용하는 편집기 필요).`; prev = stripEd(slideSVG(sl, S.cur, S.slides.length, { css: true, idp: 'pv' + S.cur })); }
+ if (kind === 'embed') { code = embedCode(); type = 'text/html'; name = fname('html', '_embed'); note = `전체 ${S.slides.length}장이 한 덩어리 코드입니다. 블로그·웹페이지 HTML 편집기에 붙여넣으면 독자가 스크롤해 절반쯤 보일 때 첫 장면부터 시작하고, 화면을 벗어나면 멈춥니다. ${S.slides.length > 1 ? `${Math.max(2, S.apSec)}초마다 옆으로 밀려 넘어가며 끝없이 반복됩니다` : `${Math.max(2, S.apSec)}초마다 모션이 반복됩니다`}. 모션이 긴 장면은 끝난 뒤 2초 더 머뭅니다(최대 폭 ${RATIOS[S.ratio][0] > RATIOS[S.ratio][1] ? 1920 : 860}px, 스크립트를 허용하는 편집기 필요).`; prev = stripEd(slideSVG(sl, S.cur, S.slides.length, { css: true, idp: 'pv' + S.cur })); }
  if (kind === 'static') { code = stripEd(slideSVG(sl, S.cur, S.slides.length, { idp: 'st' + S.cur })); note = '정지 이미지 SVG입니다. 피그마·일러스트레이터에 붙여넣으면 도형·글자가 각각 편집됩니다.'; prev = code; }
  S._code = code; S._codeType = type; S._codeName = name;
  const kb = (code.length / 1024).toFixed(1);
