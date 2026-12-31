@@ -269,6 +269,7 @@ const SANS = "'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif";
 const SERIF = "'Noto Serif KR','AppleMyungjo','Batang',serif";
 const MONO = "'JetBrains Mono','SFMono-Regular',Consolas,'Noto Sans KR',monospace";
 const THEMES = [
+ { id: 'navy-case', name: '네이비 케이스파일', sub: '남색 바탕 · 주황 강조', bg: '#0B1221', card: '#132138', ink: '#FFFFFF', mut: '#9FB0C7', rule: '#29405F', accent: '#3B82F6', accent2: '#F26522', hero: '#F26522', c: ['#3B82F6', '#F26522', '#38BDF8', '#94A3B8', '#FBBF24', '#A78BFA'], tf: 'sans', deco: 'topbar', dark: true },
  { id: 'investigative', name: '탐사보도 · 사건심층', sub: 'Investigative Dossier', bg: '#0E1013', card: '#171A1F', ink: '#F2F2EE', mut: '#9AA0A6', rule: '#2A2E35', accent: '#EF4444', accent2: '#F59E0B', c: ['#EF4444', '#F59E0B', '#E5E7EB', '#60A5FA', '#A78BFA', '#6B7280'], tf: 'sans', deco: 'dossier', dark: true },
  { id: 'newsroom', name: '뉴스룸 에디토리얼', sub: '신문 1면 정석', bg: '#FFFFFF', card: '#F3F4F6', ink: '#0F172A', mut: '#64748B', rule: '#E2E8F0', accent: '#2563EB', accent2: '#F97316', c: ['#2563EB', '#F97316', '#0EA5E9', '#64748B', '#16A34A', '#9333EA'], tf: 'serif', deco: 'rule' },
  { id: 'data-dark', name: '데이터 다크', sub: '야간 데이터 데스크', bg: '#0B1220', card: '#111A2E', ink: '#E6EDF7', mut: '#8DA2C0', rule: '#1E2A44', accent: '#22D3EE', accent2: '#F472B6', c: ['#22D3EE', '#F472B6', '#A3E635', '#FBBF24', '#818CF8', '#94A3B8'], tf: 'sans', deco: 'dots', dark: true },
@@ -340,6 +341,7 @@ function splitSentences(text) {
  lines.forEach((p, pi) => p.split(/(?<=[.!?。](?:['"”’」)])?)\s+(?=\S)/).forEach(s => { s = s.trim(); if (s.length >= 2) out.push({ t: s, p: pi }); }));
  return { title, sents: out };
 }
+const unit0 = n => n.unit || (n.mag ? '원' : '');
 function scanLabel(text) { const r = scanLabel0(text.replace(/([가-힣]{2,})\s수(는|가|도)(?=\s|$)/g, '$1_수$2')); if (r.label) r.label = r.label.replace(/_/g, ' '); return r; }
 function scanLabel0(text) {
  const toks = text.trim().split(/\s+/).map(t => isMark(t) ? t : t.replace(/^[^가-힣A-Za-z0-9]+|[^가-힣A-Za-z0-9·%]+$/g, '')).filter(Boolean);
@@ -427,7 +429,12 @@ function analyze(text) {
    const ci = Math.max(pre.lastIndexOf(','), pre.lastIndexOf('，'), pre.lastIndexOf(';'), pre.lastIndexOf('('), pre.lastIndexOf('“'), pre.lastIndexOf('"'), pre.lastIndexOf("'"));
    let r = scanLabel(pre.slice(ci + 1));
    if (!r.label) { const r2 = scanLabel(pre); r = { label: r2.label, qual: r.qual && r.qual.length ? r.qual : r2.qual }; }
-   n.label = r.label || (n.unit === '%' ? '비율' : '수치');
+   n.label = (r.label || (n.unit === '%' ? '비율' : '수치')).replace(/^(?:(?:이후|그러나|하지만|또한|한편|이어|다만|특히|해당)\s+)+(?=[가-힣]{2})/, '');
+   { // ‘가상시는 땅값을 674억 원으로’ → 기관·지명이 아니라 바로 앞 목적어(땅값)가 수치의 이름
+    const ob = s.slice(0, n.pos).match(/([가-힣A-Za-z]{2,})(?:을|를)\s*(?:연|약|총|평균)?\s*$/);
+    if (ob && !/^(기준|이것|그것|가운데)$/.test(ob[1]) && /(시|도|구|군|청|은행|정부|위원회|공사|수치|비율)$/.test(n.label) && !n.label.endsWith(ob[1])) n.label = ob[1];
+    if (/원$/.test(unit0(n)) && /(부지|토지|땅|건물|용지)$/.test(n.label)) { const w = s.slice(n.end).match(/^에\s*(매각|낙찰|매입)/); if (w) n.label += ` ${w[1]}가`; }
+   }
    n.qual = (r.qual || []).join(' ');
    const aft = s.slice(n.end).replace(/^(으로|로|가|이|를|을|에|의|씩|나|까지|에서|는|은|도)?\s?/, '').split(/\s+/).slice(0, 2);
    n.dir = aft.some(w => UP.test(w)) ? 'up' : aft.some(w => DOWN.test(w)) ? 'down' : '';
@@ -459,7 +466,7 @@ function analyze(text) {
   for (let i = 0; i < ns.length - 1; i++) {
    const a = ns[i], b = ns[i + 1];
    const between = s.slice(a.end, b.pos);
-   if (/^\s*에서\s/.test(between) && /^(으로|로)/.test(s.slice(b.end)) && a.unit === b.unit && between.length < 26) { const nw = s.slice(0, a.pos).match(/([가-힣A-Za-z]{2,})(?:을|를|은|는|이|가)\s*(?:연|약|기존|평균)?\s*$/); if (nw && (a.label.length < 2 || /(시|도|구|군|은행|정부|위원회)$/.test(a.label) && !a.label.endsWith(nw[1]))) a.label = nw[1]; A.pairs.push({ name: a.label, a, b, la: a.year ? a.year + '년' : (a.qual || '이전'), lb: b.year ? b.year + '년' : (b.qual || '이후') }); }
+   if (/^\s*에서\s/.test(between) && /^(으로|로)/.test(s.slice(b.end)) && a.unit === b.unit && between.length < 26) { const nw = s.slice(0, a.pos).match(/([가-힣A-Za-z]{2,})(?:을|를|은|는|이|가)\s*(?:연|약|기존|평균)?\s*$/); if (nw && (a.label.length < 2 || /(시|도|구|군|은행|정부|위원회)$/.test(a.label) && !a.label.endsWith(nw[1]))) a.label = nw[1]; b.label = a.label; A.pairs.push({ name: a.label, a, b, la: a.year ? a.year + '년' : (a.qual || '이전'), lb: b.year ? b.year + '년' : (b.qual || '이후') }); }
   }
  });
  // 범주형
@@ -894,7 +901,8 @@ const pairTitle = cs => { const t = cs.map(c => `${c.title.replace(/ (변화|비
 function compose(A) {
  const g = genreOf(A); const inv = g.id === 'inv';
  const slides = []; const reasons = [];
- const top = topNums(A, 4);
+ const isSpan = n => /^(년|개월|주|일)$/.test(n.unit) && /^\s*(전|만에|만의|뒤|후|새|간|동안)/.test(n.sent.slice(n.end));
+ const top = topNums(A, 8).filter(n => !isSpan(n)).slice(0, 4);
  const headline = A.title || clip(A.sents[0] || '', 60);
  const lead = A.title ? (A.sents[0] || '') : (A.sents[1] || '');
  slides.push(mkSlide('cover', { title: headline, subtitle: brief(lead, 12), subFull: lead, kpis: top.slice(0, 3).map(kpiOf), reason: `기사 제목과 첫 문장, 대표 수치 ${Math.min(3, top.length)}개로 표지를 구성했습니다.`, src: [0] }));
@@ -904,7 +912,14 @@ function compose(A) {
  const chartSlides = [];
  const usedSig = new Set();
  const cards = pairCards(A), pairSlide = cards.length >= 2 ? mkSlide('pairs', { title: pairTitle(cards), pairs: cards, reason: `전후 또는 대조되는 값 ${cards.length}쌍(${cards.map(c => c.rows.map(r => r.value).join(' → ')).join(', ')})을 카드마다 0부터 시작하는 막대로 비교합니다. 증감은 기사 수치로 계산한 값입니다.`, src: [...new Set(cards.flatMap(c => c.src))] }) : null;
+ { // 표지 수치: 전후 값은 ‘기준금리 (이후)’처럼 구분하고, 대표 자리에는 바뀐 뒤 값을 둠
+  const cv = slides[0], ch = cards.filter(c => / 변화$/.test(c.title)); if (cv && cv.layoutType === 'cover') {
+   const nm = (c, r) => ({ label: `${c.title.replace(/ 변화$/, '')} (${r.label})`, value: r.value, dir: '', note: '' }), k0 = cv.kpis[0], c0 = k0 && ch.find(c => c.rows.some(r => r.value === k0.value));
+   if (c0) { const to = c0.rows[c0.rows.length - 1]; cv.kpis = [nm(c0, to), ...cv.kpis.filter((k, i) => i && k.value !== to.value), ...(k0.value !== to.value && cv.kpis.some(k => k.value === to.value) ? [k0] : [])].slice(0, 3); }
+   cv.kpis = cv.kpis.map(k => { for (const c of ch) { const r = c.rows.find(r => r.value === k.value); if (r) return { ...k, ...nm(c, r) }; } return /\(전보다\)/.test(k.label) && /[가-힣]/.test(k.dir || '') ? { ...k, label: `${k.label.replace(/\s*\(전보다\)/, '')} ${k.dir.replace(/[^가-힣]/g, '')}` } : k; });
+  } }
  const covered = new Set(pairSlide ? cards.flatMap(c => c.rows.map(r => r.value)) : []);
+ if (covered.size) { const bi = slides.findIndex(x => x.layoutType === 'bignumber'); if (bi > 0) { const b = slides[bi]; b.kpis = b.kpis.filter(k => !covered.has(k.value)); if (b.kpis.length < 2) slides.splice(bi, 1); else b.reason = `비교 카드에 없는 대표 수치 ${b.kpis.length}개(${b.kpis.map(k => k.value).join(', ')}).`; } }
  charts.forEach(c => {
   if (covered.size) { const rr = c.data.series.flatMap(s => (s.r || []).filter(Boolean)); if (rr.length && rr.every(x => covered.has(x))) return; }
   if (chartSlides.length >= 3) return;
@@ -1072,7 +1087,7 @@ function refine(slides, A, g, log) {
  slides.forEach(s => { if (s.layoutType === 'network' && s.network) { const p = s.network.nodes.filter(n => n.kind === 'p').length; if (p < 2 && s.network.nodes.length < 4) { s._drop = true; push('data', `관계망 노드가 ${s.network.nodes.length}개(인물 ${p}명)뿐이라 관계도를 생략했습니다.`); } } });
  let out = slides.filter(s => !s._drop);
  // 6) 3줄 요약 (BLUF) — 표지 리드는 요약으로 옮김
- const past = A.timeline.filter(x => !FUT.test(x.src)), futS = A.sents.map((t, i) => ({ t, i })).filter(o => FUT.test(o.t));
+ const past = A.timeline.filter(x => !FUT.test(x.src) && x.src !== lead), futS = A.sents.map((t, i) => ({ t, i })).filter(o => FUT.test(o.t));
  const bl = [];
  const OPN = /\[(사설|칼럼|기고|시론|시평|논단|포럼|오피니언|기자수첩|데스크[^\]]*|기자의 눈)\]|칼럼|사설/i;
  if (OPN.test(A.title || '')) { // 의견 기사: 사안 · 질문 · 주장
@@ -1106,8 +1121,8 @@ function refine(slides, A, g, log) {
  if (futNew.length >= 2) { out.push(mkSlide('list', { kind: 'next', title: '향후 일정·관전 포인트', points: futNew.slice(0, 4).map(o => ({ title: '', desc: brief(o.t), full: o.t })), reason: '‘예정·전망·계획’ 표현이 있는 문장 중 다른 슬라이드에 없는 것을 모았습니다.', src: futNew.map(o => o.i) })); push('plan', `향후 일정 ${futNew.length}건으로 마무리 슬라이드를 만들었습니다.`); }
  // 8) 출처·검증 (보고서 프로필)
  if (S.profile !== 'card') {
-  const derived = out.reduce((a, s) => a + ((s.chart && s.chart.derived) ? s.chart.derived.length : 0), 0);
-  out.push(mkSlide('list', { kind: 'method', title: '데이터 출처와 검증', points: [{ title: '원문 대조', desc: `수치 ${A.nums.length}개 · 원문 표기 그대로` }, { title: '계산값', desc: derived ? `${derived}개 · ‘계산값’ 표시` : '없음' }, { title: '관계 기준', desc: '기관+이름+직함 = 소속 · 같은 문장 = 함께 언급' }, { title: '출처', desc: (S.footerCaption || '').trim() || (S.meta && S.meta.media ? [S.meta.media, S.meta.date].filter(Boolean).join(' ') : '원문 기사') }], reason: '전략 보고서 원칙: 마지막에 데이터 출처와 검증 방법을 밝힙니다.' }));
+  const derived = out.reduce((a, s) => a + ((s.chart && s.chart.derived) ? s.chart.derived.length : 0) + (s.pairs || []).filter(p => pairDelta(p)).length + (s.kind === 'insight' ? s.points.length : 0), 0);
+  out.push(mkSlide('list', { kind: 'method', title: '데이터 출처와 검증', points: [{ title: '원문 대조', desc: `수치 ${A.nums.length}개 · 원문 표기 그대로` }, { title: '계산값', desc: derived ? `증감·비교 등 ${derived}개 · 기사 수치로 계산` : '없음' }, { title: '관계 기준', desc: '기관+이름+직함 = 소속 · 같은 문장 = 함께 언급' }, { title: '출처', desc: (S.footerCaption || '').trim() || (S.meta && S.meta.media ? [S.meta.media, S.meta.date].filter(Boolean).join(' ') : '원문 기사') }], reason: '전략 보고서 원칙: 마지막에 데이터 출처와 검증 방법을 밝힙니다.' }));
  }
  // 9) 흐름 정렬
  const ord = ORDER[inv ? 'inv' : 'std']; const pos = s => { const k = ord.indexOf(kindOf(s)); return k < 0 ? 50 : k; };
@@ -1337,7 +1352,7 @@ function cnt(raw, k) {
  return raw.slice(0, mm.index) + str + raw.slice(mm.index + s.length);
 }
 const px = (d, inner) => { const mx = C.live ? (S._mx || 0) : 0, my = C.live ? (S._my || 0) : 0; const on = S.motion.parallax; return `<g class="px" data-d="${d}"${on && (mx || my) ? ` transform="translate(${f1(mx * d * 36 * C.u)} ${f1(my * d * 24 * C.u)})"` : ''}>${inner}</g>`; };
-function themeOf() { const t = THEMES.find(t => t.id === S.themeId) || THEMES[0]; if (!S.accent) return t; const c = t.c.slice(); c[0] = S.accent; return { ...t, accent: S.accent, c }; }
+function themeOf() { const t = THEMES.find(t => t.id === S.themeId) || THEMES.find(t => t.id === 'newsroom'); if (!S.accent) return t; const c = t.c.slice(); c[0] = S.accent; return { ...t, accent: S.accent, hero: '', c }; }
 const titleFam = T => T.tf === 'serif' ? SERIF : SANS;
 function vl(d, si, i) { const s = d.series[si]; if (!s) return ''; const r = s.r && s.r[i]; if (r != null && r !== '') return r; return ok(s.v[i]) ? fmtN(s.v[i]) + (s.u ?? d.unit ?? '') : ''; }
 function niceStep(range, count) { const raw = range / count || 1; const e = 10 ** Math.floor(Math.log10(raw)); const f = raw / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e; }
@@ -1558,10 +1573,11 @@ CHART.donut = (d, x, y, w, h) => {
  const sweep = gr(0, 2.2) * Math.PI * 2; let a = -Math.PI / 2, g = '';
  idx.forEach((i, k) => { const len = s.v[i] / tot * Math.PI * 2; const a0 = a, a1 = Math.min(a + len, -Math.PI / 2 + sweep); a += len; if (a1 <= a0) return; const der = (d.derived || []).includes(i); g += `<path d="${arcPath(cx, cy, r0, R, a0 + .006, a1 - .006)}" fill="${der ? T.rule : T.c[k % T.c.length]}"${ga(k * .7, 'f')}><title>${esc(d.labels[i] + ' ' + vl(d, 0, i))}</title></path>`; });
  const top = idx.filter(i => !(d.derived || []).includes(i)).sort((a, b) => s.v[b] - s.v[a])[0];
- if (top != null) { const vs = fit(vl(d, 0, top), R * .42, R * .2, 900, r0 * 1.7, 1); g += `<g${ent(2)}>${tx(cx, cy + vs.size * .2, cnt(vs.lines[0], 1), { size: vs.size, weight: 900, fill: T.ink, anchor: 'middle' })}${tx(cx, cy + vs.size * .2 + 32 * u, fit(d.labels[top], 20 * u, 15 * u, 500, r0 * 1.6, 1).lines, { size: 20 * u, fill: T.mut, anchor: 'middle' })}</g>`; }
- const lx = wide ? cx + R + 50 * u : x, ly = wide ? y + Math.max(0, (h - idx.length * 56 * u) / 2) : cy + R + 34 * u, lW = wide ? x + w - lx : w;
- const rowH = Math.min(56 * u, (wide ? h : (y + h - ly)) / idx.length);
- idx.forEach((i, k) => { const der = (d.derived || []).includes(i); const yy = ly + k * rowH + rowH * .62; const val = vl(d, 0, i); const vw = tw(val, 24 * u, 900); g += `<g${ent(k + 2)}><rect x="${f1(lx)}" y="${f1(yy - 18 * u)}" width="${f1(20 * u)}" height="${f1(20 * u)}" rx="${f1(4 * u)}" fill="${der ? T.rule : T.c[k % T.c.length]}"/>${tx(lx + 34 * u, yy, fit(d.labels[i] + (der && !/계산/.test(d.labels[i]) ? ' · 계산값' : ''), 22 * u, 16 * u, 500, lW - vw - 60 * u, 1).lines, { size: 22 * u, weight: 500, fill: T.ink, ed: der ? '' : `chart.labels.${i}` })}${tx(lx + lW, yy, val, { size: 24 * u, weight: 900, fill: T.ink, anchor: 'end' })}<line x1="${f1(lx)}" x2="${f1(lx + lW)}" y1="${f1(yy + rowH * .3)}" y2="${f1(yy + rowH * .3)}" stroke="${T.rule}" stroke-width="${u}"/></g>`; });
+ if (top != null) { const vs = fit(vl(d, 0, top), R * .42, R * .2, 900, r0 * 1.7, 1); g += `<g${ent(2)}>${tx(cx, cy + vs.size * .2, cnt(vs.lines[0], 1), { size: vs.size, weight: 900, fill: T.ink, anchor: 'middle' })}${tx(cx, cy + vs.size * .2 + 32 * u, fit(d.labels[top], 26 * u, 15 * u, 500, r0 * 1.5, 1).lines, { size: fit(d.labels[top], 26 * u, 15 * u, 500, r0 * 1.5, 1).size, fill: T.mut, anchor: 'middle' })}</g>`; }
+ const m = idx.length, lx = wide ? cx + R + 80 * u : x, lW = wide ? Math.min(x + w - lx, 620 * u) : w, rowH = Math.min((m <= 4 ? 118 : 76) * u, (wide ? h : (y + h - cy - R - 34 * u)) / m), ly = wide ? y + Math.max(0, (h - m * rowH) / 2) : cy + R + 34 * u;
+ const vz = clamp(rowH * .5, 18 * u, 54 * u), lz = clamp(rowH * .32, 16 * u, 32 * u), sq = lz * .9, vW = Math.max(...idx.map(i => tw(vl(d, 0, i), vz, 900)));
+ idx.forEach((i, k) => { const der = (d.derived || []).includes(i), yc = ly + (k + .5) * rowH, val = vl(d, 0, i), lb = fit(d.labels[i] + (der && !/계산/.test(d.labels[i]) ? ' · 계산값' : ''), lz, 15 * u, 700, lW - vW - sq - 46 * u, 2);
+  g += `<g${ent(k + 2)}><rect x="${f1(lx)}" y="${f1(yc - sq / 2)}" width="${f1(sq)}" height="${f1(sq)}" rx="${f1(5 * u)}" fill="${der ? T.rule : T.c[k % T.c.length]}"/>${tx(lx + sq + 16 * u, yc + vz * .36, val, { size: vz, weight: 900, fill: T.ink })}${tx(lx + sq + 40 * u + vW, yc - blockH(lb.lines.length, lb.size, 1.2) / 2 + lb.size * .92, lb.lines, { size: lb.size, weight: 700, fill: T.ink, lh: 1.2, ed: der ? '' : `chart.labels.${i}` })}${k < m - 1 ? `<line x1="${f1(lx)}" x2="${f1(lx + lW)}" y1="${f1(yc + rowH / 2)}" y2="${f1(yc + rowH / 2)}" stroke="${T.rule}" stroke-width="${1.5 * u}"/>` : ''}</g>`; });
  return g;
 };
 function emptyBox(x, y, w, h, msg) { const T = C.T, u = C.u; return `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" rx="${f1(14 * u)}" fill="none" stroke="${T.rule}" stroke-width="${2 * u}" stroke-dasharray="${8 * u} ${8 * u}"/>` + tx(x + w / 2, y + h / 2, msg || '데이터가 부족합니다 · 구성 탭에서 값을 입력하세요', { size: 22 * u, fill: T.mut, anchor: 'middle' }); }
@@ -1569,7 +1585,7 @@ function emptyBox(x, y, w, h, msg) { const T = C.T, u = C.u; return `<rect x="${
 // ---------------- 공통 블록 ----------------
 function SUB(sl) { return SM() && sl.subFull ? { t: sl.subFull, ed: 'subFull' } : { t: sl.subtitle, ed: 'subtitle' }; }
 function tblock(x, y, w, title, sub, o = {}) {
- const T = C.T, u = C.u, tf = titleFam(T), ts = (o.ts || 58) * u, k = o.k || 0;
+ const T = C.T, u = C.u, tf = titleFam(T), ts = (o.ts || 58) * u * (o.ts <= 50 ? 1.18 : 1), k = o.k || 0;
  const subEd = sub && typeof sub === 'object' ? sub.ed : 'subtitle'; if (sub && typeof sub === 'object') sub = sub.t;
  const t = fit(title || '', ts, ts * .6, 900, w, o.tl || 2, tf);
  let g = `<g${ent(k)}>${tx(x, y + t.size * .92, t.lines, { size: t.size, weight: 900, fill: T.ink, fam: tf, lh: 1.16, ed: 'title' })}</g>`;
@@ -1595,24 +1611,33 @@ function forceLayout(nodes, edges) {
 
 // ---------------- 10종 레이아웃 ----------------
 const LAY = {};
+// 상자(w×h)에 들어가는 가장 큰 글자 크기를 찾음
+function fitBox(text, max, min, weight, w, h, lh = 1.4) {
+ for (let z = max; z >= min; z *= .95) { const t = fit(text, z, z, weight, w, 60); if (blockH(t.lines.length, t.size, lh) <= h) return t; }
+ return fit(text, min, min * .85, weight, w, Math.max(1, Math.floor(h / (min * lh))));
+}
+// 문장 안에 있는 표기 그대로 핵심값 하나를 뽑음(금액 → 다른 수치 → 날짜)
+const KEY_RX = /(?:(?<![\d가-힣A-Za-z%])[+−-])?\d[\d,.]*(?:\s?[십백천]?(?:조|억|만)|\s?천)?(?:\s?\d[\d,]*\s?[천]?(?:억|만))*\s?(?:%p|%|원|달러|명|가구|세대|건|곳|㎡|층|배|시간|톤|km)/g;
+function keyOf(t) { // 계산 결과(= 뒤) → ‘A에서 B로’의 B → 금액 → 다른 수치 → 날짜
+ t = String(t || '').replace(/\s+/g, ' '); const eq = t.match(/= ?([+−-]?\d[\d,.]*%p?)\s*$/); if (eq) return eq[1];
+ const ms = [...t.matchAll(KEY_RX)].map(m => ({ v: m[0].trim(), a: m.index, b: m.index + m[0].length })); if (!ms.length) { const d = t.match(/\d{4}년(?:\s?\d{1,2}월)?(?:\s?\d{1,2}일)?/); return d ? d[0] : ''; }
+ for (let i = 0; i < ms.length - 1; i++) if (/^\s*(에서|→)\s*(약\s*)?$/.test(t.slice(ms[i].b, ms[i + 1].a))) return ms[i + 1].v;
+ return (ms.find(m => /원$/.test(m.v)) || ms[0]).v;
+}
 LAY.cover = (sl, X, Y, W, H, wide) => {
  const T = C.T, u = C.u; let g = '';
- const kp = (sl.kpis || []).slice(0, 3);
- if (kp[0]) g += px(.35, `<g opacity=".07">${tx(X + W, Y + H * .62, fit(kp[0].value, 280 * u, 120 * u, 900, W * .9, 1).lines, { size: fit(kp[0].value, 280 * u, 120 * u, 900, W * .9, 1).size, weight: 900, fill: T.accent, anchor: 'end' })}</g>`);
+ const kp = (sl.kpis || []).slice(0, 3), n = kp.length, gap = 18 * u, hero = T.hero || T.accent, on = txtOn(hero);
+ // 대표 수치 하나를 크게, 나머지는 보조 카드로
+ const card = (i, x, y, w, h, big) => { const k = kp[i], ip = (big ? 40 : 28) * u, lb = fit(k.label, (big ? 32 : 25) * u, 18 * u, 700, w - ip * 2, 2), vs = fit(k.value, Math.min((big ? 132 : 60) * u, h * (big ? .46 : .38)), 28 * u, 900, w - ip * 2, 1);
+  return `<g${ent(i + 3)}><rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" rx="${f1(22 * u)}" fill="${big ? hero : T.card}"/>${tx(x + ip, y + ip + lb.size * .8, lb.lines, { size: lb.size, weight: 700, fill: big ? on : T.mut, lh: 1.25, ed: `kpis.${i}.label` })}${tx(x + ip, y + h - ip - vs.size * .06, cnt(k.value, i + 3), { size: vs.size, weight: 900, fill: big ? on : T.ink, ed: `kpis.${i}.value`, cu: k.value })}</g>`; };
+ const cards = (x, y, w, h) => { if (!n) return ''; if (n === 1) return card(0, x, y, w, h, true); const h1 = (h - gap) * .58, h2 = h - gap - h1, w2 = (w - gap * (n - 2)) / (n - 1); let c = card(0, x, y, w, h1, true); for (let i = 1; i < n; i++) c += card(i, x + (i - 1) * (w2 + gap), y + h1 + gap, w2, h2, false); return c; };
  if (wide) {
-  const lw = W * .56; const tb = tblock(X, 0, lw, sl.title, SUB(sl), { ts: 64, tl: 3, ss: 25, sl: 3, bar: true });
+  const lw = n ? W * .54 : W * .86, tb = tblock(X, 0, lw, sl.title, SUB(sl), { ts: 92, tl: 4, ss: 28, sl: 3, bar: true });
   g += px(.8, `<g transform="translate(0 ${f1(Y + Math.max(0, (H - tb.h) / 2))})">${tb.g}</g>`);
-  const rx = X + W * .62, rw = W * .38, n = kp.length, gap = 16 * u, ch = n ? Math.min(160 * u, (H - gap * (n - 1)) / n) : 0, oy = Y + (H - (ch * n + gap * (n - 1))) / 2;
-  let cards = '';
-  kp.forEach((k, i) => { const cy = oy + i * (ch + gap); const vs = fit(k.value, 52 * u, 26 * u, 900, rw - 48 * u, 1); const lb = fit(k.label, 21 * u, 16 * u, 700, rw - 48 * u, 1); cards += `<g${ent(i + 3)}><rect x="${f1(rx)}" y="${f1(cy)}" width="${f1(rw)}" height="${f1(ch)}" rx="${f1(16 * u)}" fill="${T.card}"/>${tx(rx + 24 * u, cy + 24 * u + lb.size, lb.lines, { size: lb.size, weight: 700, fill: T.mut, ed: `kpis.${i}.label` })}${tx(rx + 24 * u, cy + ch - 24 * u, cnt(k.value, i + 3), { size: vs.size, weight: 900, fill: i === 1 ? T.accent : T.ink, ed: `kpis.${i}.value`, cu: k.value })}</g>`; });
-  g += px(1.2, cards);
+  const ch = Math.min(H, (n === 1 ? 340 : 540) * u); g += px(1.2, cards(X + W * .59, Y + (H - ch) / 2, W * .41, ch));
  } else {
-  const tb = tblock(X, Y, W - (T.deco === 'dossier' ? 270 * u : 0), sl.title, SUB(sl), { ts: 82, tl: 4, ss: 30, sl: 4, bar: true });
-  g += px(.8, tb.g);
-  const n = kp.length, gap = 16 * u, ch = Math.min(150 * u, Math.max(90 * u, (H - tb.h - 20 * u - gap * (n - 1)) / Math.max(1, n)));
-  let cards = ''; const oy = Y + H - (ch * n + gap * (n - 1));
-  kp.forEach((k, i) => { const cy = oy + i * (ch + gap); const vs = fit(k.value, 60 * u, 30 * u, 900, W * .55, 1); const lb = fit(k.label, 26 * u, 19 * u, 700, W - vs.lines[0].length * 0 - tw(vs.lines[0], vs.size, 900) - 80 * u, 2); cards += `<g${ent(i + 3)}><rect x="${f1(X)}" y="${f1(cy)}" width="${f1(W)}" height="${f1(ch)}" rx="${f1(18 * u)}" fill="${T.card}"/>${tx(X + 28 * u, cy + ch / 2 - blockH(lb.lines.length, lb.size, 1.2) / 2 + lb.size * .85, lb.lines, { size: lb.size, weight: 700, fill: T.mut, lh: 1.2, ed: `kpis.${i}.label` })}${tx(X + W - 28 * u, cy + ch / 2 + vs.size * .35, cnt(k.value, i + 3), { size: vs.size, weight: 900, fill: i === 1 ? T.accent : T.ink, anchor: 'end', ed: `kpis.${i}.value`, cu: k.value })}</g>`; });
-  g += px(1.2, cards);
+  const tb = tblock(X, Y, W - (T.deco === 'dossier' && !S.minimal ? 270 * u : 0), sl.title, SUB(sl), { ts: 108, tl: 4, ss: 34, sl: 4, bar: true });
+  const room = H - tb.h - 30 * u, ch = Math.min(room, (n === 1 ? 380 : H > W * 1.45 ? 860 : 640) * u); g += px(.8, tb.g) + px(1.2, cards(X, Y + H - ch, W, ch));
  }
  if (T.deco === 'dossier' && !S.minimal) { const sx = wide ? X + 262 * u : X + W - 10 * u, sy = wide ? Y + H - 70 * u : Y - 6 * u; g += `<g transform="translate(${f1(sx)} ${f1(sy)}) rotate(-6)"${fadeA(6, .85)}><rect x="${f1(-250 * u)}" y="0" width="${f1(250 * u)}" height="${f1(62 * u)}" rx="${f1(6 * u)}" fill="none" stroke="${T.accent}" stroke-width="${3 * u}"/>${tx(-125 * u, 28 * u, 'VERIFIED', { size: 17 * u, weight: 700, fill: T.accent, anchor: 'middle', fam: MONO, ls: 4 * u })}${tx(-125 * u, 52 * u, '원문 대조 수치', { size: 19 * u, weight: 900, fill: T.accent, anchor: 'middle' })}</g>`; }
  return g;
@@ -1620,15 +1645,16 @@ LAY.cover = (sl, X, Y, W, H, wide) => {
 LAY.bignumber = (sl, X, Y, W, H, wide) => {
  const T = C.T, u = C.u; const tb = tblock(X, Y, W, sl.title, SUB(sl), { ts: wide ? 50 : 60 }); let g = tb.g;
  const kp = (sl.kpis || []).slice(0, 4), n = kp.length; if (!n) return g + emptyBox(X, Y + tb.h, W, H - tb.h);
- const cols = wide ? (n <= 3 ? n : 2) : 1, rows = Math.ceil(n / cols), gap = 18 * u, cw = (W - gap * (cols - 1)) / cols, ch = Math.min(wide ? 320 * u : 330 * u, (H - tb.h - gap * (rows - 1)) / rows);
+ const cols = wide ? (n <= 3 ? n : 2) : 1, rows = Math.ceil(n / cols), gap = 18 * u, cw = (W - gap * (cols - 1)) / cols, ch = Math.min((wide ? 500 : H > W * 1.45 ? 560 : 400) * u, (H - tb.h - gap * (rows - 1)) / rows);
  kp.forEach((k, i) => {
   const cx = X + (i % cols) * (cw + gap), cy = Y + tb.h + Math.floor(i / cols) * (ch + gap), col = i % 2 ? T.accent : (T.dark ? T.ink : T.c[0] === T.accent ? T.ink : T.c[0]);
   const ip = 26 * u, iw = cw - ip * 2 - 10 * u;
-  const vs = fit(k.value, Math.min(84 * u, ch * .36), 30 * u, 900, iw, 1); const lb = fit(k.label, 25 * u, 18 * u, 700, iw, 2);
-  let yy = cy + ip + vs.size * .9;
+  const vs = fit(k.value, Math.min(124 * u, ch * .36), 30 * u, 900, iw, 1); const lb = fit(k.label, (ch > 260 * u ? 34 : 27) * u, 18 * u, 700, iw, 2);
+  const used = vs.size + 34 * u + blockH(lb.lines.length, lb.size, 1.25) + (k.dir ? 44 * u : 0);
+  let yy = (k.note && SM() ? cy + ip : cy + Math.max(ip, (ch - used) / 2)) + vs.size * .9;
   let inner = `<rect x="${f1(cx)}" y="${f1(cy)}" width="${f1(cw)}" height="${f1(ch)}" rx="${f1(16 * u)}" fill="${T.card}"/><rect x="${f1(cx)}" y="${f1(cy)}" width="${f1(8 * u)}" height="${f1(ch)}" rx="${f1(4 * u)}" fill="${col}"/>`;
   inner += tx(cx + ip + 10 * u, yy, cnt(k.value, i + 1), { size: vs.size, weight: 900, fill: col, ed: `kpis.${i}.value`, cu: k.value });
-  yy += 18 * u + lb.size; inner += tx(cx + ip + 10 * u, yy, lb.lines, { size: lb.size, weight: 700, fill: T.ink, lh: 1.25, ed: `kpis.${i}.label` }); yy += blockH(lb.lines.length, lb.size, 1.25) - lb.size;
+  yy += 34 * u + lb.size; inner += tx(cx + ip + 10 * u, yy, lb.lines, { size: lb.size, weight: 700, fill: T.ink, lh: 1.25, ed: `kpis.${i}.label` }); yy += blockH(lb.lines.length, lb.size, 1.25) - lb.size;
   if (k.dir) { const dw = tw(k.dir, 18 * u, 700) + 20 * u; const dc = k.dir[0] === '▲' ? T.c[0] : T.c[1]; inner += `<rect x="${f1(cx + ip + 10 * u)}" y="${f1(yy + 12 * u)}" width="${f1(dw)}" height="${f1(30 * u)}" rx="${f1(15 * u)}" fill="${mix(dc, T.card, .82)}"/>` + tx(cx + ip + 20 * u, yy + 33 * u, k.dir, { size: 18 * u, weight: 700, fill: T.dark ? mix(dc, '#ffffff', .2) : dc }); yy += 44 * u; }
   const room = cy + ch - ip - yy; if (k.note && SM() && room > 40 * u) { const nl = Math.min(3, Math.floor(room / (18 * u * 1.4))); const nt = fit(k.note, 18 * u, 16 * u, 400, iw, nl); inner += tx(cx + ip + 10 * u, yy + 12 * u + nt.size, nt.lines, { size: nt.size, fill: T.mut, lh: 1.4, ed: `kpis.${i}.note` }); }
   g += `<g${ent(i + 1)}>${inner}</g>`;
@@ -1696,26 +1722,25 @@ LAY.timeline = (sl, X, Y, W, H, wide) => {
  const it = (sl.timeline || []).slice(0, 6).map((e, i) => { const f = SM() && e.full; return { date: e.date, text: f ? e.full : e.text, ed: `timeline.${i}.${f ? 'full' : 'text'}`, de: `timeline.${i}.date` }; }); if (!it.length) return g + emptyBox(X, Y + tb.h, W, H - tb.h);
  const top = Y + tb.h, hh = H - tb.h, n = it.length;
  if (wide && n >= 2) {
-  const ay = top + hh / 2, slot = W / n, tw0 = slot * .94;
-  g += `<line x1="${f1(X)}" x2="${f1(X + W * gr(0, 2.4))}" y1="${f1(ay)}" y2="${f1(ay)}" stroke="${T.rule}" stroke-width="${4 * u}"${PL()}${ga(0, 'd')}/>`;
+  // 날짜 카드: 4건까지 한 줄, 그 이상은 두 줄. 가장 최근 사건만 강조색
+  const rows = n > 4 ? 2 : 1, cols = Math.ceil(n / rows), gap = 20 * u, ax = 44 * u, cw = (W - gap * (cols - 1)) / cols, rh = (hh - gap * (rows - 1)) / rows, ch = Math.min(rh - ax, 470 * u), ip = (rows > 1 ? 24 : 32) * u, iw = cw - ip * 2, hot = T.hero || T.accent2;
+  const dz = Math.min(...it.map(e => fit(e.date, 34 * u, 20 * u, 900, iw, 1).size)), bh = ch - ip * 2 - dz - 20 * u, wt = SM() ? 500 : 700, z = Math.min(...it.map(e => fitBox(e.text, 34 * u, 19 * u, wt, iw, bh, 1.42).size));
+  for (let r = 0; r < rows; r++) { const m = Math.min(cols, n - r * cols), y = top + r * (rh + gap) + 14 * u; g += `<line x1="${f1(X)}" x2="${f1(X + (m * (cw + gap) - gap) * gr(0, 2.4))}" y1="${f1(y)}" y2="${f1(y)}" stroke="${T.rule}" stroke-width="${4 * u}"${PL()}${ga(0, 'd')}/>`; }
   it.forEach((e, i) => {
-   const cx = X + slot * i + slot / 2, up = i % 2 === 0, room = hh / 2 - 40 * u;
-   let fs = 21 * u, body; for (let t = 0; t < 6; t++) { body = fit(e.text, fs, fs, 400, tw0, 8); if (blockH(body.lines.length, fs, 1.4) + 46 * u <= room) break; fs *= .9; } body = fit(e.text, fs, fs * .9, 400, tw0, Math.max(2, Math.floor((room - 46 * u) / (fs * 1.4))));
-   const bh = blockH(body.lines.length, body.size, 1.4) + 40 * u; const by = up ? ay - 30 * u - bh : ay + 30 * u;
-   const dl2 = fit(e.date, 22 * u, 15 * u, 700, tw0, 1); const dl = dl2;
-   g += `<g${ent(i + 1)}><line x1="${f1(cx)}" x2="${f1(cx)}" y1="${f1(up ? by + bh : ay)}" y2="${f1(up ? ay : by)}" stroke="${T.rule}" stroke-width="${2 * u}" stroke-dasharray="${4 * u} ${4 * u}"/><circle cx="${f1(cx)}" cy="${f1(ay)}" r="${f1(12 * u)}" fill="${T.bg}" stroke="${T.accent}" stroke-width="${5 * u}"/>${tx(cx, by + dl.size, dl.lines, { size: dl.size, weight: 700, fill: T.accent, anchor: 'middle', fam: MONO, ed: e.de })}${tx(cx, by + 38 * u + body.size * .8, body.lines, { size: body.size, fill: T.ink, anchor: 'middle', lh: 1.4, ed: e.ed, weight: SM() ? 400 : 700 })}</g>`;
+   const r = Math.floor(i / cols), cx = X + (i % cols) * (cw + gap), y = top + r * (rh + gap), cy = y + ax, last = i === n - 1, col = last ? hot : T.accent, dt = fit(e.date, dz, dz * .9, 900, iw, 1), b = fitBox(e.text, z, z * .9, wt, iw, bh, 1.42);
+   g += `<g${ent(i + 1)}><circle cx="${f1(cx + ip + 6 * u)}" cy="${f1(y + 14 * u)}" r="${f1(12 * u)}" fill="${last ? hot : T.bg}" stroke="${col}" stroke-width="${5 * u}"/><rect x="${f1(cx)}" y="${f1(cy)}" width="${f1(cw)}" height="${f1(ch)}" rx="${f1(20 * u)}" fill="${last ? mix(hot, T.card, .86) : T.card}"/>${tx(cx + ip, cy + ip + dz * .85, dt.lines, { size: dt.size, weight: 900, fill: T.dark ? mix(col, '#ffffff', .2) : col, ed: e.de })}${tx(cx + ip, cy + ip + dz + 20 * u + b.size * .9, b.lines, { size: b.size, weight: wt, fill: T.ink, lh: 1.42, ed: e.ed })}</g>`;
   });
   return g;
  }
  const rx = X + 14 * u, txX = X + 54 * u, txW = W - 54 * u;
- let fs = 27 * u * clamp(hh / (n * 170 * u), 1, 1.45), items;
+ let fs = 27 * u * clamp(hh / (n * 140 * u), 1, 1.6), items;
  for (let t = 0; t < 10; t++) { items = it.map(e => ({ d: e.date, b: fit(e.text, fs, fs, SM() ? 400 : 700, txW, 4), ed: e.ed, de: e.de })); const tot = items.reduce((a, o) => a + fs * 1.1 + 12 * u + blockH(o.b.lines.length, fs, 1.42) + 30 * u, 0); if (tot <= hh) break; fs *= .91; }
- const tot = items.reduce((a, o) => a + fs * 1.1 + 12 * u + blockH(o.b.lines.length, o.b.size, 1.42) + 30 * u, 0); const gapX = n > 1 ? Math.max(0, (hh - tot) / (n - 1)) : 0;
- g += `<line x1="${f1(rx)}" x2="${f1(rx)}" y1="${f1(top + 10 * u)}" y2="${f1(top + 10 * u + (hh - 20 * u) * gr(0, 2.4))}" stroke="${T.rule}" stroke-width="${4 * u}"${PL()}${ga(0, 'd')}/>`;
+ const tot = items.reduce((a, o) => a + fs * 1.1 + 12 * u + blockH(o.b.lines.length, o.b.size, 1.42) + 30 * u, 0); const gapX = n > 1 ? Math.min(110 * u, Math.max(0, (hh - tot) / (n - 1))) : 0, span = items.slice(0, -1).reduce((a, o) => a + fs * 1.1 + 12 * u + blockH(o.b.lines.length, o.b.size, 1.42) + 30 * u + gapX, 0), hot = T.hero || T.accent2;
+ g += `<line x1="${f1(rx)}" x2="${f1(rx)}" y1="${f1(top + 10 * u)}" y2="${f1(top + 10 * u + span * gr(0, 2.4))}" stroke="${T.rule}" stroke-width="${4 * u}"${PL()}${ga(0, 'd')}/>`;
  let yy = top;
  items.forEach((o, i) => {
-  g += `<g${ent(i + 1)}><circle cx="${f1(rx)}" cy="${f1(yy + fs * .45)}" r="${f1(12 * u)}" fill="${T.bg}" stroke="${T.accent}" stroke-width="${5 * u}"/>${tx(txX, yy + fs * .85, fit(o.d, fs * .95, fs * .7, 700, txW, 1).lines, { size: fs * .95, weight: 700, fill: T.accent, fam: MONO, ed: o.de })}${tx(txX, yy + fs * 1.1 + 12 * u + o.b.size * .85, o.b.lines, { size: o.b.size, fill: T.ink, lh: 1.42, ed: o.ed, weight: SM() ? 400 : 700 })}</g>`;
-  yy += fs * 1.1 + 12 * u + blockH(o.b.lines.length, o.b.size, 1.42) + 30 * u + gapX * .5;
+  g += `<g${ent(i + 1)}><circle cx="${f1(rx)}" cy="${f1(yy + fs * .45)}" r="${f1(12 * u)}" fill="${i === n - 1 ? hot : T.bg}" stroke="${i === n - 1 ? hot : T.accent}" stroke-width="${5 * u}"/>${tx(txX, yy + fs * .85, fit(o.d, fs * .95, fs * .7, 900, txW, 1).lines, { size: fs * .95, weight: 900, fill: i === n - 1 ? hot : T.accent, ed: o.de })}${tx(txX, yy + fs * 1.1 + 12 * u + o.b.size * .85, o.b.lines, { size: o.b.size, fill: T.ink, lh: 1.42, ed: o.ed, weight: SM() ? 400 : 700 })}</g>`;
+  yy += fs * 1.1 + 12 * u + blockH(o.b.lines.length, o.b.size, 1.42) + 30 * u + gapX;
  });
  return g;
 };
@@ -1813,14 +1838,32 @@ function normPlace(l) { l = String(l).trim(); const kr = KR.find(r => r[3].split
 LAY.list = (sl, X, Y, W, H) => {
  const T = C.T, u = C.u; const tb = tblock(X, Y, W, sl.quote && !SM() && sl.title === '주요 발언' ? '주요 발언 요지' : sl.title, SUB(sl), { ts: 48 }); let g = tb.g;
  const it = (sl.points || []).slice(0, 5).map((p, i) => { const f = SM() && p.full; return { title: p.title, desc: f ? p.full : p.desc, ed: `points.${i}.${f ? 'full' : 'desc'}`, te: `points.${i}.title` }; }), n = it.length; if (!n) return g + emptyBox(X, Y + tb.h, W, H - tb.h);
- const top = Y + tb.h, hh = H - tb.h, ix = 74 * u; const qmark = sl.quote && SM(); let fs = 28 * u * clamp(hh / (n * 160 * u), 1, 1.4), items;
+ const top = Y + tb.h, hh = H - tb.h, ix = 74 * u, wide = C.W / C.H > 1.2; const qmark = sl.quote && SM();
+ if (sl.kind === 'method') { // 출처·검증: 작은 정보 표
+  const tl = C.H > C.W * 1.2, rh = Math.min((tl ? 190 : 116) * u, hh / n), lw = Math.min(W * .26, 260 * u); g += `<g${ent(1)}><rect x="${f1(X)}" y="${f1(top)}" width="${f1(W)}" height="${f1(rh * n)}" rx="${f1(20 * u)}" fill="${T.card}"/></g>`;
+  it.forEach((p, i) => { const cy = top + rh * (i + .5), a = fit(p.title || '', (tl ? 32 : 27) * u, 17 * u, 700, lw - 20 * u, 1), b = fitBox(p.desc || '', (tl ? 36 : 29) * u, 17 * u, 500, W - lw - 72 * u, rh - 16 * u, 1.3);
+   g += `<g${ent(i + 1)}>${i ? `<line x1="${f1(X + 36 * u)}" x2="${f1(X + W - 36 * u)}" y1="${f1(top + rh * i)}" y2="${f1(top + rh * i)}" stroke="${T.rule}" stroke-width="${1.5 * u}"/>` : ''}${tx(X + 36 * u, cy + a.size * .36, a.lines, { size: a.size, weight: 700, fill: T.mut, ed: p.te })}${tx(X + 36 * u + lw, cy - blockH(b.lines.length, b.size, 1.3) / 2 + b.size * .92, b.lines, { size: b.size, weight: 500, fill: T.ink, lh: 1.3, ed: p.ed })}</g>`; });
+  return g;
+ }
+ if (!sl.quote && n >= 2 && n <= 4) { // 카드형: 문장 속 핵심값을 크게
+  const cols = wide ? n : 1, gap = 20 * u, cw = (W - gap * (cols - 1)) / cols, tall = H > W * 1.45, ch = Math.min((wide ? 560 : tall ? 580 : 460) * u, wide ? hh : (hh - gap * (n - 1)) / n), ip = Math.min(36 * u, ch * .13), iw = cw - ip * 2, r = 24 * u;
+  const keys = it.map(p => keyOf(p.desc)), hasKey = keys.some(Boolean) && ch > 250 * u, kz = hasKey ? Math.min(...keys.filter(Boolean).map(k => fit(k, (tall ? 104 : 72) * u, 30 * u, 900, iw, 1).size)) : 0, headH = r * 2 + 22 * u + (hasKey ? kz + 26 * u : 0);
+  const ds = it.map(p => fitBox(p.desc || '', (tall ? 48 : 36) * u, 20 * u, SM() ? 500 : 700, iw, ch - ip * 2 - headH, 1.42)), z = Math.min(...ds.map(d => d.size));
+  it.forEach((p, i) => { const cx = X + (wide ? i * (cw + gap) : 0), cy = top + (wide ? 0 : i * (ch + gap)), t = p.title ? fit(p.title, 27 * u, 18 * u, 700, iw - r * 2 - 14 * u, 1) : null, d = fitBox(p.desc || '', z, z * .9, SM() ? 500 : 700, iw, ch - ip * 2 - headH, 1.42); let yy = cy + ip + r * 2 + 22 * u, c = `<rect x="${f1(cx)}" y="${f1(cy)}" width="${f1(cw)}" height="${f1(ch)}" rx="${f1(22 * u)}" fill="${T.card}"/><circle cx="${f1(cx + ip + r)}" cy="${f1(cy + ip + r)}" r="${f1(r)}" fill="${T.accent}"/>${tx(cx + ip + r, cy + ip + r + 9 * u, String(i + 1), { size: 25 * u, weight: 900, fill: txtOn(T.accent), anchor: 'middle' })}`;
+   if (t) c += tx(cx + ip + r * 2 + 14 * u, cy + ip + r + t.size * .36, t.lines, { size: t.size, weight: 700, fill: T.mut, ed: p.te });
+   if (hasKey) { if (keys[i]) c += tx(cx + ip, yy + kz * .85, cnt(keys[i], i + 1), { size: kz, weight: 900, fill: T.dark ? mix(T.accent, '#ffffff', .2) : T.accent, cu: keys[i] }); yy += kz + 26 * u; }
+   g += `<g${ent(i + 1)}>${c}${tx(cx + ip, yy + d.size * .9, d.lines, { size: d.size, weight: SM() ? 500 : 700, fill: T.ink, lh: 1.42, ed: p.ed })}</g>`; });
+  return g;
+ }
+ let fs = 28 * u * clamp(hh / (n * 130 * u), 1, 1.6), items;
  for (let t = 0; t < 9; t++) { items = it.map(p => ({ t: p.title ? fit(p.title, fs * .82, fs * .82, 700, W - ix, 1) : null, d: fit(p.desc || '', fs, fs, SM() ? 400 : 700, W - ix, 5), ed: p.ed, te: p.te })); const tot = items.reduce((a, o) => a + (o.t ? o.t.size * 1.5 : 0) + blockH(o.d.lines.length, o.d.size, 1.45) + 34 * u, 0); if (tot <= hh) break; fs *= .91; }
+ const spare = Math.min(64 * u, Math.max(0, hh - items.reduce((a, o) => a + (o.t ? o.t.size * 1.5 : 0) + blockH(o.d.lines.length, o.d.size, 1.45) + 34 * u, 0)) / n);
  let yy = top;
  items.forEach((o, i) => {
   const ih = (o.t ? o.t.size * 1.5 : 0) + blockH(o.d.lines.length, o.d.size, 1.45);
   const mark = qmark ? `${tx(X + 22 * u, yy + 52 * u, '“', { size: 76 * u, weight: 900, fill: T.accent, fam: SERIF, anchor: 'middle' })}` : `<circle cx="${f1(X + 24 * u)}" cy="${f1(yy + fs * .5)}" r="${f1(22 * u)}" fill="${T.accent}"/>${tx(X + 24 * u, yy + fs * .5 + 8 * u, String(i + 1), { size: 22 * u, weight: 900, fill: txtOn(T.accent), anchor: 'middle' })}`;
-  g += `<g${ent(i + 1)}>${mark}${o.t ? tx(X + ix, yy + o.t.size * .9, o.t.lines, { size: o.t.size, weight: 700, fill: T.accent, ed: o.te }) : ''}${tx(X + ix, yy + (o.t ? o.t.size * 1.5 : 0) + o.d.size * .85, o.d.lines, { size: o.d.size, fill: T.ink, lh: 1.45, weight: qmark || !SM() ? 700 : 400, ed: o.ed })}<line x1="${f1(X + ix)}" x2="${f1(X + W)}" y1="${f1(yy + ih + 17 * u)}" y2="${f1(yy + ih + 17 * u)}" stroke="${T.rule}" stroke-width="${u}"/></g>`;
-  yy += ih + 34 * u;
+  g += `<g${ent(i + 1)}>${mark}${o.t ? tx(X + ix, yy + o.t.size * .9, o.t.lines, { size: o.t.size, weight: 700, fill: T.accent, ed: o.te }) : ''}${tx(X + ix, yy + (o.t ? o.t.size * 1.5 : 0) + o.d.size * .85, o.d.lines, { size: o.d.size, fill: T.ink, lh: 1.45, weight: qmark || !SM() ? 700 : 400, ed: o.ed })}<line x1="${f1(X + ix)}" x2="${f1(X + W)}" y1="${f1(yy + ih + 17 * u + spare / 2)}" y2="${f1(yy + ih + 17 * u + spare / 2)}" stroke="${T.rule}" stroke-width="${u}"/></g>`;
+  yy += ih + 34 * u + spare;
  });
  return g;
 };
@@ -1830,6 +1873,7 @@ function deco(T, W, H, u) {
  let g = '';
  if (T.deco === 'dossier') { for (let x = 0; x < W; x += 60 * u) g += `<line x1="${f1(x)}" x2="${f1(x)}" y1="0" y2="${H}" stroke="${T.rule}" stroke-width="${u}" opacity=".45"/>`; for (let y = 0; y < H; y += 60 * u) g += `<line x1="0" x2="${W}" y1="${f1(y)}" y2="${f1(y)}" stroke="${T.rule}" stroke-width="${u}" opacity=".45"/>`; const b = 46 * u, m = 22 * u, sw = 4 * u; g += [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]].map(([x, y, sx, sy]) => `<path d="M${f1(x)},${f1(y + sy * b)}V${f1(y)}H${f1(x + sx * b)}" fill="none" stroke="${T.accent}" stroke-width="${sw}"/>`).join(''); }
  if (T.deco === 'rule') g += `<rect width="${W}" height="${f1(12 * u)}" fill="${T.ink}"/><rect y="${f1(12 * u)}" width="${W}" height="${f1(4 * u)}" fill="${T.accent}"/>`;
+ if (T.deco === 'topbar') g += `<rect width="${W}" height="${f1(8 * u)}" fill="${T.accent2}"/>`;
  if (T.deco === 'dots') for (let x = 30 * u; x < W; x += 44 * u) for (let y = 30 * u; y < H; y += 44 * u) g += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(1.6 * u)}" fill="${T.rule}"/>`;
  if (T.deco === 'blob') g += `<circle cx="${f1(W * .92)}" cy="${f1(H * .1)}" r="${f1(260 * u)}" fill="${T.accent}" opacity=".1"/><circle cx="${f1(W * .05)}" cy="${f1(H * .95)}" r="${f1(200 * u)}" fill="${T.accent2}" opacity=".12"/>`;
  if (T.deco === 'lines') for (let y = 90 * u; y < H; y += 90 * u) g += `<line x1="0" x2="${W}" y1="${f1(y)}" y2="${f1(y)}" stroke="${T.rule}" stroke-width="${u}" opacity=".6"/>`;
@@ -2476,7 +2520,7 @@ async function runAI() {
 7. 지도(map)의 name은 서울·부산·경기처럼 17개 시도 약칭.
 
 JSON 형식
-{"genre":"","theme":"investigative|newsroom|data-dark|pastel-mag|financial|bold-impact","rationale":"","proposals":[""],"caption":"",
+{"genre":"","theme":"investigative|newsroom|navy-case|data-dark|pastel-mag|financial|bold-impact","rationale":"","proposals":[""],"caption":"",
 "slides":[{"layoutType":"cover","chartType":"","title":"","subtitle":"","reason":"",
 "kpis":[{"label":"","value":"기사 표기 그대로, 예: 36.8%"}],
 "chart":{"labels":[""],"unit":"","series":[{"name":"","values":["숫자 문자열"]}]},
@@ -2693,7 +2737,7 @@ const METHOD_HTML = `<details style="margin-top:18px"><summary style="font-weigh
 <b>한계</b> 규칙 기반이라 문맥상 뜻(비꼼·조건부 표현)은 놓칠 수 있습니다. 수치 대조는 ‘같은 숫자가 원문에 있는가’까지만 확인하므로, 항목명과 숫자의 짝은 사람이 최종 확인해야 합니다. Claude 심층 해석을 쓰면 문맥 해석이 보강되고, 그 결과도 같은 점검을 거칩니다.</div></details>`;
 PANES.design = () => `<h2>디자인</h2>
  <h3>자막 최소화</h3><div class="seg"><button data-act="minimal" data-v="1" aria-pressed="${!!S.minimal}">켬</button><button data-act="minimal" data-v="0" aria-pressed="${!S.minimal}">끔</button></div><p class="hint" style="margin-top:6px">켜면 섹션 태그·쪽번호·진행 막대·검증 도장을 숨기고 제목·그래프만 남깁니다(기사·블로그 게재용 권장).</p>
- <h3>테마 <span class="n">6종</span></h3><div class="themes">${THEMES.map(t => `<button class="th" data-act="theme" data-id="${t.id}" aria-pressed="${S.themeId === t.id}"><i>${[t.bg, t.accent, t.accent2, t.c[2], t.ink].map(c => `<u style="background:${c}"></u>`).join('')}</i><b>${esc(t.name)}</b><span>${esc(t.sub)}</span></button>`).join('')}</div>
+ <h3>테마 <span class="n">${THEMES.length}종</span></h3><div class="themes">${THEMES.map(t => `<button class="th" data-act="theme" data-id="${t.id}" aria-pressed="${S.themeId === t.id}"><i>${[t.bg, t.accent, t.accent2, t.c[2], t.ink].map(c => `<u style="background:${c}"></u>`).join('')}</i><b>${esc(t.name)}</b><span>${esc(t.sub)}</span></button>`).join('')}</div>
  <h3>강조색</h3><div class="row"><input type="color" id="acc" value="${esc(S.accent || themeOf().accent)}" data-accent style="width:56px;height:40px;border:1px solid var(--rule);border-radius:8px;background:none;padding:2px"><button class="btn sm" data-act="accreset">테마 기본색</button></div>
  <h3>비율</h3><div class="seg">${Object.keys(RATIOS).map(r => `<button data-act="ratio" data-v="${r}" aria-pressed="${S.ratio === r}">${r}</button>`).join('')}</div>
  <h3>상단 인디케이터</h3><div class="seg"><button data-act="ind" data-v="1" aria-pressed="${S.showTopIndicator}">있음</button><button data-act="ind" data-v="0" aria-pressed="${!S.showTopIndicator}">없음</button></div>
@@ -3165,22 +3209,39 @@ async function exportZIP() {
  } catch (e) { toast('ZIP을 만들지 못했습니다.'); }
 }
 const stripEd = s => s.replace(/ data-ed="[^"]*"/g, '');
-function embedCode() {
- const n = S.slides.length, [W, H] = RATIOS[S.ratio], id = 'igm' + uid();
- const svgs = S.slides.map((sl, i) => stripEd(slideSVG(sl, i, n, { css: true, idp: id + i })).replace('<svg ', '<svg style="width:100%;height:auto;display:block" '));
- const bs = 'position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:22px;line-height:38px;cursor:pointer;z-index:2';
- const sc = '<scr' + 'ipt>';
- return `<div id="${id}" style="position:relative;max-width:${Math.min(W, 860)}px;margin:0 auto;overflow:hidden;border-radius:6px">
-${svgs.map((s, i) => `<div class="igm-s" style="display:${i ? 'none' : 'block'}">${s}</div>`).join('\n')}
-${n > 1 ? `<button type="button" class="igm-p" aria-label="이전" style="${bs};left:8px">‹</button><button type="button" class="igm-n" aria-label="다음" style="${bs};right:8px">›</button>` : ''}
+function embedCode() { // 장면을 옆으로 이어 붙여 밀어 넘기는 무한 루프. 첫 장면의 복제본을 맨 뒤에 두고, 다음 이동 직전에 첫 장면으로 되돌림
+ const n = S.slides.length, [W, H] = RATIOS[S.ratio], id = 'igm' + uid(), wide = W > H, T = themeOf(), hold = Math.max(2, S.apSec) * 1000;
+ const svgs = S.slides.map((sl, i) => stripEd(slideSVG(sl, i, n, { css: true, idp: id + i })));
+ const mq = S.motion.marquee ? 58 * (wide ? H / 860 : Math.min(W, H) / 1080) / W * 100 : 0; // 하단 띠 위로 점을 올림
+ const sc = '<scr' + 'ipt>', q = '#' + id;
+ return `<div id="${id}">
+<style>
+${q}{position:relative;width:100%;max-width:${wide ? 1920 : 860}px;aspect-ratio:${W}/${H};margin:0 auto;overflow:hidden;border-radius:12px;background:${T.bg};container-type:inline-size}
+${q} .igm-t{display:flex;width:100%;height:100%;transition:transform .85s cubic-bezier(.22,1,.36,1)}
+${q} .igm-s{flex:0 0 100%;width:100%;height:100%;overflow:hidden;line-height:0}
+${q} .igm-s>svg{width:100%;height:100%;display:block}
+${q} .igm-d{position:absolute;left:0;right:0;bottom:calc(${mq.toFixed(2)}cqw + .5cqw);display:flex;justify-content:center;gap:.6cqw;pointer-events:none}
+${q} .igm-d i{width:max(4px,.55cqw);height:max(4px,.55cqw);border-radius:99px;background:${T.mut};opacity:.4;transition:width .35s,opacity .35s}
+${q} .igm-d i.on{width:max(12px,1.8cqw);background:${T.accent};opacity:1}
+@media (prefers-reduced-motion:reduce){${q} .igm-t{transition:none}}
+</style>
+<div class="igm-t">
+${svgs.map(s => `<div class="igm-s">${s}</div>`).join('\n')}
 </div>
-${sc}(function(){var r=document.getElementById('${id}'),s=r.querySelectorAll('.igm-s'),i=0,t;function go(n){i=(n+s.length)%s.length;for(var k=0;k<s.length;k++)s[k].style.display=k===i?'block':'none';var c=s[i].firstElementChild;s[i].replaceChild(c.cloneNode(true),c)}function play(){clearInterval(t);if(s.length>1)t=setInterval(function(){go(i+1)},${Math.max(2, S.apSec) * 1000})}var p=r.querySelector('.igm-p'),q=r.querySelector('.igm-n');if(p){p.onclick=function(){go(i-1);play()};q.onclick=function(){go(i+1);play()}}play()})();</scr` + `ipt>`;
+${n > 1 ? `<div class="igm-d" aria-hidden="true">${svgs.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div>` : ''}
+</div>
+${n > 1 ? `${sc}(function(){var r=document.getElementById('${id}'),t=r.querySelector('.igm-t'),s=t.querySelectorAll('.igm-s'),d=r.querySelectorAll('.igm-d i'),n=s.length,i=0;
+var c=s[0].cloneNode(true);c.setAttribute('aria-hidden','true');t.appendChild(c);s=t.querySelectorAll('.igm-s');
+function move(k){t.style.transform='translateX(-'+k*100+'%)'}
+setInterval(function(){if(document.hidden)return;
+if(i===n){t.style.transition='none';i=0;move(0);void t.offsetWidth;t.style.transition=''}
+i++;var g=s[i].firstElementChild;s[i].replaceChild(g.cloneNode(true),g);move(i);for(var k=0;k<n;k++)d[k].className=k===i%n?'on':''},${hold})})();</scr` + `ipt>` : ''}`;
 }
 function showCode(kind) {
  const sl = S.slides[S.cur]; if (!sl) return;
  let code = '', type = 'image/svg+xml', name = fname('svg', `_${pad2(S.cur + 1)}`), note = '', prev = '';
  if (kind === 'motion') { code = stripEd(slideSVG(sl, S.cur, S.slides.length, { css: true, idp: 'm' + S.cur })); name = fname('svg', `_${pad2(S.cur + 1)}_motion`); note = '페이드·슬라이드·막대 성장·선 그리기·노드 등장·마키가 CSS로 들어 있습니다. 웹페이지에 붙여넣거나 .svg로 저장해 img 태그로 쓰면 재생됩니다. 숫자 카운트업은 CSS로 만들 수 없어 독립 HTML·영상에서만 재생됩니다.'; prev = code; }
- if (kind === 'embed') { code = embedCode(); type = 'text/html'; name = fname('html', '_embed'); note = `전체 ${S.slides.length}장이 한 덩어리 코드입니다. 블로그·웹페이지 HTML 편집기에 붙여넣으면 모션, ${S.apSec}초 자동 넘김, 좌우 버튼이 작동합니다(스크립트를 허용하는 편집기 필요).`; prev = stripEd(slideSVG(sl, S.cur, S.slides.length, { css: true, idp: 'pv' + S.cur })); }
+ if (kind === 'embed') { code = embedCode(); type = 'text/html'; name = fname('html', '_embed'); note = `전체 ${S.slides.length}장이 한 덩어리 코드입니다. 블로그·웹페이지 HTML 편집기에 붙여넣으면 모션, ${S.apSec}초마다 옆으로 밀려 넘어가며 끝없이 반복됩니다(최대 폭 ${RATIOS[S.ratio][0] > RATIOS[S.ratio][1] ? 1920 : 860}px, 스크립트를 허용하는 편집기 필요).`; prev = stripEd(slideSVG(sl, S.cur, S.slides.length, { css: true, idp: 'pv' + S.cur })); }
  if (kind === 'static') { code = stripEd(slideSVG(sl, S.cur, S.slides.length, { idp: 'st' + S.cur })); note = '정지 이미지 SVG입니다. 피그마·일러스트레이터에 붙여넣으면 도형·글자가 각각 편집됩니다.'; prev = code; }
  S._code = code; S._codeType = type; S._codeName = name;
  const kb = (code.length / 1024).toFixed(1);
