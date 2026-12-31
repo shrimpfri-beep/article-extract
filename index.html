@@ -1062,7 +1062,7 @@ function cleanLabel(l) {
  return out.join(' ').replace(/^(은|는|이|가)\s/, '') || l;
 }
 const firstRaw = (d, si = 0) => { const s = d.series[si]; return s ? s.v.map((v, i) => ({ i, v, r: vlRaw(d, si, i), l: d.labels[i] })).filter(x => x.v != null && !isNaN(x.v)) : []; };
-function vlRaw(d, si, i) { const s = d.series[si]; const r = s.r && s.r[i]; if (r != null && r !== '') return r; const v = s.v[i]; if (v == null) return ''; return Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 2 }) + (s.u ?? d.unit ?? ''); }
+function vlRaw(d, si, i) { const s = d.series[si]; const r = s.r && s.r[i]; if (r != null && r !== '') return commaV(r); const v = s.v[i]; if (v == null) return ''; return Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 2 }) + (s.u ?? d.unit ?? ''); }
 const fitT = (t, alt, n = 26) => (t && t.length <= n) ? t : (alt && alt.length <= n ? alt : clip(t || alt || '', n));
 function findingTitle(type, d, fallback) {
  if (!d || !d.series || !d.series.length) return fallback;
@@ -1184,7 +1184,7 @@ function refine(slides, A, g, log) {
  // 8) 출처·검증 (보고서 프로필)
  if (S.profile !== 'card') {
   const derived = out.reduce((a, s) => a + ((s.chart && s.chart.derived) ? s.chart.derived.length : 0) + (s.pairs || []).filter(p => pairDelta(p)).length + (s.kind === 'insight' ? s.points.length : 0), 0);
-  out.push(mkSlide('list', { kind: 'method', title: '데이터 출처와 검증', points: [{ title: '원문 대조', desc: `수치 ${A.nums.length}개 · 원문 표기 그대로` }, { title: '계산값', desc: derived ? `증감·비교 등 ${derived}개 · 기사 수치로 계산` : '없음' }, { title: '관계 기준', desc: '기관+이름+직함 = 소속 · 같은 문장 = 함께 언급' }, { title: '출처', desc: (S.footerCaption || '').trim() || (S.meta && S.meta.media ? [S.meta.media, S.meta.date].filter(Boolean).join(' ') : '원문 기사') }], reason: '전략 보고서 원칙: 마지막에 데이터 출처와 검증 방법을 밝힙니다.' }));
+  out.push(mkSlide('list', { kind: 'method', title: '데이터 출처와 검증', points: [{ title: '원문 대조', desc: `수치 ${A.nums.length}개 · 원문 값 그대로(천 단위 콤마 표기)` }, { title: '계산값', desc: derived ? `증감·비교 등 ${derived}개 · 기사 수치로 계산` : '없음' }, { title: '관계 기준', desc: '기관+이름+직함 = 소속 · 같은 문장 = 함께 언급' }, { title: '출처', desc: (S.footerCaption || '').trim() || (S.meta && S.meta.media ? [S.meta.media, S.meta.date].filter(Boolean).join(' ') : '원문 기사') }], reason: '전략 보고서 원칙: 마지막에 데이터 출처와 검증 방법을 밝힙니다.' }));
  }
  // 9) 흐름 정렬
  const ord = ORDER[inv ? 'inv' : 'std']; const pos = s => { const k = ord.indexOf(kindOf(s)); return k < 0 ? 50 : k; };
@@ -1350,10 +1350,22 @@ function lum(h) { const [r, g, b] = hex2rgb(h).map(v => { v /= 255; return v <= 
 const txtOn = bg => lum(bg) > .4 ? '#111111' : '#FFFFFF';
 const ok = v => v != null && !isNaN(v);
 function fmtN(v) { if (!ok(v)) return ''; const a = Math.abs(v); return Number(v).toLocaleString('ko-KR', { maximumFractionDigits: a < 10 ? 2 : a < 1000 ? 1 : 0 }); }
+// 천 단위 콤마: 화면에 그릴 때만 붙이고 저장된 원문 값은 그대로 둔다. 단위가 있는 수만 대상(연도·전화번호·모델명은 제외)
+const CM_END = '(?=$|[^가-힣A-Za-z0-9]|(?:은|는|이|가|을|를|의|에|로|으로|와|과|도|만|씩|당|나|이나|보다|까지|부터|에서|대비|이상|이하|초과|미만|안팎|가량|정도|규모|짜리|어치|이며|이고|이다|였|이었|으로는|에는)(?![가-힣]*(?:원회|별)))';
+const CM_U1 = '(?:원|달러|유로|엔|위안|명|가구|톤|퍼센트|%|％|㎡|㎞|㎢|㎏|kg|km|GWh|TWh|MWh|kWh|GW|MW|kW|ha|bp|시간)'; // 붙여 쓰면 바로 단위로 봄
+const CM_U2 = '(?:세대|곳|개사|개소|개국|개월|개|건|채|척|평|석|마리|권|편|표|대|회|차례|주|일|분|초|배|점|장|병|잔|그루|필지|동|실|칸|벌|켤레|종|가지|층|m|cm|mm|t|L|p|포인트|호실)';
+const CM_MAG = '(?:조|억|만|천)(?=\\d|\\s\\d|\\s?여|\\s?(?:원|달러|유로|엔|위안|명|가구|세대|곳|개|건|채|척|톤|㎡|평|석|마리|권|편|표|대|회|km|kg|kW|MW|GW|주|장|배)|$|[^가-힣]|(?:을|를|이|가|은|는|에|의|으로|로|과|와|도|씩)(?![가-힣]))';
+const CM_AFTER = `(?:${CM_MAG}|(?:여\\s?)?(?:${CM_U1}(?![A-Za-z])|${CM_U2}${CM_END})|\\s(?:여\\s?)?(?:${CM_U1}|${CM_U2})${CM_END})`;
+const CM_RX = new RegExp(`(?<![\\d.,A-Za-z:/#]|\\d-|제)([1-9]\\d{3,})(?=(?:\\.\\d+)?(?:${CM_AFTER}|\\s?[~∼〜–]\\s?\\d[\\d,.]*(?:${CM_AFTER})))|(?<=[$₩€£¥]\\s?|\\d[조억만])([1-9]\\d{3,})(?![\\d,년월])`, 'g');
+const CM_GEN = /^(?:1020|2030|3040|4050|5060|6070)$/;
+const cm3 = n => n.replace(/\B(?=(\d{3})+$)/g, ',');
+function comma(t) { t = String(t ?? ''); return /\d{4}/.test(t) ? t.replace(CM_RX, (m, a, b, i) => CM_GEN.test(m) && /^\s?세대/.test(t.slice(i + 4)) ? m : cm3(m)) : t; }
+const commaV = t => { t = String(t ?? ''); return /^\s*[+−-]?[1-9]\d{3,}(?:\.\d+)?\s*$/.test(t) ? t.replace(/\d+/, cm3) : comma(t); }; // 값 칸의 숫자는 단위가 없어도 붙임
 const MC = document.createElement('canvas').getContext('2d');
 const twCache = new Map();
-function tw(t, size, weight = 400, fam = SANS) { weight = fw(weight, fam); const k = t + '|' + size + '|' + weight + '|' + fam; let v = twCache.get(k); if (v == null) { MC.font = `${weight} ${size}px ${fam}`; v = MC.measureText(String(t)).width; if (twCache.size > 6000) twCache.clear(); twCache.set(k, v); } return v; }
+function tw(t, size, weight = 400, fam = SANS) { t = comma(t); weight = fw(weight, fam); const k = t + '|' + size + '|' + weight + '|' + fam; let v = twCache.get(k); if (v == null) { MC.font = `${weight} ${size}px ${fam}`; v = MC.measureText(String(t)).width; if (twCache.size > 6000) twCache.clear(); twCache.set(k, v); } return v; }
 function wrap(text, size, weight, maxW, fam) { // 직접 넣은 줄바꿈(\n)을 지키고, 각 줄 안에서만 자동 줄바꿈
+ text = comma(text);
  const paras = String(text ?? '').replace(/\r/g, '').trim().split('\n'); if (paras.length > 1) return paras.flatMap(p => p.trim() ? wrap(p, size, weight, maxW, fam) : ['\u00a0']);
  const words = String(text ?? '').replace(/\s+/g, ' ').trim().split(' '); const lines = []; let cur = '';
  words.forEach(w => {
@@ -1373,9 +1385,9 @@ function fit(text, size, min, weight, maxW, maxLines, fam = SANS) {
  return { size: s, lines };
 }
 function tx(x, y, lines, o) {
- lines = Array.isArray(lines) ? lines : [lines];
+ lines = (Array.isArray(lines) ? lines : [lines]).map(comma);
  const lh = (o.lh || 1.3) * o.size;
- return `<text x="${f1(x)}" y="${f1(y)}" font-family="${o.fam || SANS}" font-size="${f1(o.size)}" font-weight="${fw(o.weight || 400, o.fam)}" fill="${o.fill}"${o.anchor ? ` text-anchor="${o.anchor}"` : ''}${o.op != null ? ` opacity="${o.op}"` : ''}${o.ls ? ` letter-spacing="${o.ls}"` : ''}${o.ed ? ` data-ed="${esc(o.ed)}"` : ''}${o.cu && C && C.css ? ` data-cu="${esc(o.cu)}"` : ''}${o.extra || ''}>${lines.map((l, i) => `<tspan x="${f1(x)}" dy="${i ? f1(lh) : 0}">${esc(l)}</tspan>`).join('')}</text>`;
+ return `<text x="${f1(x)}" y="${f1(y)}" font-family="${o.fam || SANS}" font-size="${f1(o.size)}" font-weight="${fw(o.weight || 400, o.fam)}" fill="${o.fill}"${o.anchor ? ` text-anchor="${o.anchor}"` : ''}${o.op != null ? ` opacity="${o.op}"` : ''}${o.ls ? ` letter-spacing="${o.ls}"` : ''}${o.ed ? ` data-ed="${esc(o.ed)}"` : ''}${o.cu && C && C.css ? ` data-cu="${esc(comma(o.cu))}"` : ''}${o.extra || ''}>${lines.map((l, i) => `<tspan x="${f1(x)}" dy="${i ? f1(lh) : 0}">${esc(l)}</tspan>`).join('')}</text>`;
 }
 const f1 = v => (Math.round(v * 10) / 10).toString();
 const blockH = (n, size, lh = 1.3) => n ? size * (1 + lh * (n - 1)) : 0;
@@ -1405,7 +1417,7 @@ function ent(k) {
 }
 const gr = (k, mul = 1.3) => (!C.anim || !moving()) ? 1 : ez(pr(k, mul));
 function cnt(raw, k) {
- raw = String(raw ?? '');
+ raw = commaV(raw);
  if (!C.anim || !S.motion.countUp) return raw;
  const mm = raw.match(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/); if (!mm) return raw;
  const p = Math.min(1, ez(pr(k, 1.6))); if (p >= 1) return raw;
@@ -1416,7 +1428,7 @@ function cnt(raw, k) {
 const px = (d, inner) => { const mx = C.live ? (S._mx || 0) : 0, my = C.live ? (S._my || 0) : 0; const on = S.motion.parallax; return `<g class="px" data-d="${d}"${on && (mx || my) ? ` transform="translate(${f1(mx * d * 36 * C.u)} ${f1(my * d * 24 * C.u)})"` : ''}>${inner}</g>`; };
 function themeOf(sl) { const own = sl && sl.themeId && THEMES.find(t => t.id === sl.themeId); if (own) return own; const t = THEMES.find(t => t.id === S.themeId) || THEMES.find(t => t.id === 'newsroom'); if (!S.accent) return t; const c = t.c.slice(); c[0] = S.accent; return { ...t, accent: S.accent, hero: '', c }; }
 const titleFam = T => { const f = fontOf(S.fontT); return f ? famOf(f) : T.tf === 'serif' ? SERIF : SANS; };
-function vl(d, si, i) { const s = d.series[si]; if (!s) return ''; const r = s.r && s.r[i]; if (r != null && r !== '') return r; return ok(s.v[i]) ? fmtN(s.v[i]) + (s.u ?? d.unit ?? '') : ''; }
+function vl(d, si, i) { const s = d.series[si]; if (!s) return ''; const r = s.r && s.r[i]; if (r != null && r !== '') return commaV(r); return ok(s.v[i]) ? fmtN(s.v[i]) + (s.u ?? d.unit ?? '') : ''; }
 function niceStep(range, count) { const raw = range / count || 1; const e = 10 ** Math.floor(Math.log10(raw)); const f = raw / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e; }
 function scaleY(min, max, count = 4) { if (min === max) { max = min + (Math.abs(min) || 1); min = Math.min(0, min); } const st = niceStep(max - min, count); const lo = Math.floor(min / st) * st, hi = Math.ceil(max / st) * st; const t = []; for (let v = lo; v <= hi + st / 2; v += st) t.push(+v.toFixed(8)); return { lo, hi, t }; }
 function splitNull(pts) { const out = []; let cur = []; pts.forEach(p => { if (p) cur.push(p); else { if (cur.length) out.push(cur); cur = []; } }); if (cur.length) out.push(cur); return out; }
@@ -1943,9 +1955,9 @@ function deco(T, W, H, u) {
  return g;
 }
 function marqueeText() {
- if ((S.marqueeText || '').trim()) return S.marqueeText.trim();
+ if ((S.marqueeText || '').trim()) return comma(S.marqueeText.trim());
  const ks = []; S.slides.forEach(s => (s.kpis || []).forEach(k => { if (!ks.some(x => x.value === k.value)) ks.push(k); }));
- return ks.slice(0, 8).map(k => `${k.label} ${k.value}`).join('   ·   ') || (S.slides[0] && S.slides[0].title) || '';
+ return comma(ks.slice(0, 8).map(k => `${k.label} ${k.value}`).join('   ·   ') || (S.slides[0] && S.slides[0].title) || '');
 }
 function slideSVG(sl, idx, n, opt = {}) {
  applyFonts();
@@ -2614,13 +2626,13 @@ function runAnalyze(silent) {
 function igCaption() {
  const c = S.slides[0] || {}; const ks = (c.kpis || []).map(k => `${k.label} ${k.value}`).join(' · ');
  const tags = ['#인포그래픽', '#데이터저널리즘', '#뉴스분석', '#카드뉴스']; if (S.report && /탐사/.test(S.report.genre)) tags.unshift('#탐사보도');
- return [c.title, c.subtitle ? '\n' + c.subtitle : '', ks ? `\n핵심 수치: ${ks}` : '', '\n슬라이드를 넘겨 핵심 수치와 구조를 확인하세요.', (S.footerCaption || '').trim() ? '\n' + S.footerCaption.trim() : '', '\n' + tags.join(' ')].join('\n').replace(/\n{3,}/g, '\n\n').trim();
+ return comma([c.title, c.subtitle ? '\n' + c.subtitle : '', ks ? `\n핵심 수치: ${ks}` : '', '\n슬라이드를 넘겨 핵심 수치와 구조를 확인하세요.', (S.footerCaption || '').trim() ? '\n' + S.footerCaption.trim() : '', '\n' + tags.join(' ')].join('\n').replace(/\n{3,}/g, '\n\n').trim());
 }
 let aiCtl = null;
 function inSource(val, src) {
  const core = String(val).match(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/); if (!core) return true;
  const c = core[0].replace(/,/g, '');
- return new RegExp(`(?<![\\d.])${c.replace('.', '\\.')}(?![\\d]|\\.\\d)`).test(String(src).replace(/(\d),(\d{3})/g, '$1$2'));
+ return new RegExp(`(?<![\\d.])${c.replace('.', '\\.')}(?![\\d]|\\.\\d)`).test(String(src).replace(/(?<=\d),(?=\d{3})/g, ''));
 }
 async function runAI() {
  if (!S._sample) return; if (!S.A) runAnalyze(true); if (!S.A) return;
@@ -2710,7 +2722,7 @@ function applyAI(j) {
  S.slides = out; S.cur = 0; const fx = autoFix();
  S.report = { ...S.report, genre: str(j.genre) || S.report.genre, summary: (str(j.rationale) || S.report.summary) + ` (Claude 해석 · 숫자 ${checked}개 원문 대조, 미확인 ${bad.length}개 제외)`, proposals: (j.proposals || []).map(str).filter(Boolean).slice(0, 7), bad: [...new Set(bad)] };
  if (S.aiRecommend && THEMES.some(t => t.id === str(j.theme))) { S.themeId = str(j.theme); S.accent = ''; }
- if (j.caption && okText(j.caption)) S.caption = str(j.caption); else S.caption = igCaption();
+ if (j.caption && okText(j.caption)) S.caption = comma(str(j.caption)); else S.caption = igCaption();
  renderAll(); renderPane(); save();
  return { checked, bad };
 }
@@ -2818,8 +2830,8 @@ PANES.slides = () => {
   ${vPanel(sl)}
   ${sl.reason ? `<p class="why"><b>구성 이유</b> ${esc(sl.reason)}</p>` : ''}
   <div class="row" style="gap:6px"><div class="fld" style="flex:1"><label for="edB">배지</label><input type="text" id="edB" value="${esc(sl.badge)}" data-sf="badge"></div><div class="fld" style="flex:1"><label for="edC">섹션 태그</label><input type="text" id="edC" value="${esc(sl.caseTag)}" data-sf="caseTag"></div></div>
-  <div class="fld"><label for="edT">제목 <span class="hint" style="font-weight:400">Enter로 줄바꿈</span></label><textarea id="edT" rows="2" data-sf="title" style="min-height:0;font-size:14px">${esc(sl.title)}</textarea></div>
-  <div class="fld"><label for="edS">부제 <span class="hint" style="font-weight:400">${SM() && sl.subFull ? '원문 문장' : '단어 요약'}</span></label><textarea id="edS" rows="2" data-sf="${SM() && sl.subFull ? 'subFull' : 'subtitle'}" style="font-size:14px">${esc(SM() && sl.subFull ? sl.subFull : sl.subtitle)}</textarea></div>
+  <div class="fld"><label for="edT">제목 <span class="hint" style="font-weight:400">Enter로 줄바꿈</span></label><textarea id="edT" rows="2" data-sf="title" style="min-height:0;font-size:14px">${esc(comma(sl.title))}</textarea></div>
+  <div class="fld"><label for="edS">부제 <span class="hint" style="font-weight:400">${SM() && sl.subFull ? '원문 문장' : '단어 요약'}</span></label><textarea id="edS" rows="2" data-sf="${SM() && sl.subFull ? 'subFull' : 'subtitle'}" style="font-size:14px">${esc(comma(SM() && sl.subFull ? sl.subFull : sl.subtitle))}</textarea></div>
   <div class="row" style="gap:6px"><div class="fld" style="flex:1"><label for="edL">유형</label><select id="edL" data-sel="layout">${LAYOUTS.map(l => `<option value="${l.id}" ${l.id === sl.layoutType ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></div>${isStat ? `<div class="fld" style="flex:1"><label for="edK">차트</label><select id="edK" data-sel="chart">${CHARTS.map(c => `<option value="${c.id}" ${c.id === sl.chartType ? 'selected' : ''}>${esc(c.name)}${alt[c.id] && alt[c.id].sc > 0 ? ` · 적합 ${alt[c.id].sc}` : ''}</option>`).join('')}</select></div>` : ''}</div>
   ${isStat && alt[sl.chartType] ? `<p class="hint">${esc(CH[sl.chartType].name)}: ${esc(alt[sl.chartType].why || '')}</p>` : ''}
   ${isStat ? `<div class="fld"><label for="edU">단위(축)</label><input type="text" id="edU" value="${esc((sl.chart || {}).unit || '')}" placeholder="예: %, 만 원, GW"></div>` : ''}
@@ -3004,7 +3016,7 @@ function planText() {
  S.slides.forEach((s, i) => L2.push(`${i + 1}. ${L[s.layoutType].name}${s.layoutType === 'stat' ? '(' + CH[s.chartType].name + ')' : ''} — ${s.title}${s.reason ? `\n   이유: ${s.reason}` : ''}`));
  if (S.report) L2.push('', '[검증된 원문 수치]', S.report.verified.join(', '));
  if ((S.footerCaption || '').trim()) L2.push('', S.footerCaption.trim());
- return L2.filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n');
+ return comma(L2.filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n'));
 }
 
 // =====================================================================
@@ -3125,7 +3137,7 @@ new ResizeObserver(() => stageFit()).observe($('#stage'));
 // =====================================================================
 // 12. 시작 (샘플 기사 없음 · 빈 스튜디오)
 // =====================================================================
-window.__igl = { S, analyze, compose, slideSVG, sanitizeArticleText, parseHtmlToReadableArticle, applyAI, pairCards, pairDelta, dataText, parseData, openEdit, renderAll, HIST, vView, exportSlides, FONTS, THEMES, loadFonts, slidePNG };
+window.__igl = { S, analyze, compose, slideSVG, sanitizeArticleText, parseHtmlToReadableArticle, applyAI, pairCards, pairDelta, dataText, parseData, openEdit, renderAll, HIST, vView, exportSlides, FONTS, THEMES, loadFonts, slidePNG, comma, commaV };
 async function boot() {
  try { await Promise.race([Promise.all([document.fonts.load(`900 40px 'Noto Sans KR'`), document.fonts.load(`400 20px 'Noto Sans KR'`), document.fonts.load(`900 40px 'Noto Serif KR'`), document.fonts.load(`700 20px 'JetBrains Mono'`)]), new Promise(r => setTimeout(r, 2500))]); } catch (e) { }
  twCache.clear();
@@ -3220,7 +3232,7 @@ function openEdit(path) {
  const k = slr.width / RATIOS[S.ratio][0]; const fs = clamp(+el.getAttribute('font-size') * k, 13, 40);
  const ov = $('#edov'); edPath = path;
  const val = getP(sl, path) ?? '';
- ov.value = String(val);
+ ov.value = comma(val);
  const w = Math.max(240, r.width + 24), lines = Math.max(1, Math.ceil(String(val).length * fs * .95 / w));
  ov.style.left = clamp(r.left - sr.left - 8, 4, sr.width - w - 4) + 'px'; ov.style.top = clamp(r.top - sr.top - 6, 4, sr.height - 60) + 'px';
  ov.style.width = w + 'px'; ov.style.height = Math.max(r.height + 14, lines * fs * 1.45 + 16) + 'px'; ov.style.fontSize = fs + 'px';
@@ -3233,7 +3245,7 @@ const tidyBreaks = v => String(v).replace(/\r/g, '').replace(/[^\S\n]+/g, ' ').r
 function closeEdit(commit) {
  const ov = $('#edov'); if (ov.hidden) return; ov.hidden = true; $('#edtip').hidden = true;
  const sl = S.slides[S.cur]; const path = edPath; edPath = null; if (!commit || !sl || !path) return;
- const v = tidyBreaks(ov.value); if (v === String(getP(sl, path) ?? '')) return;
+ const v = tidyBreaks(ov.value); if (v === String(getP(sl, path) ?? '') || v === comma(getP(sl, path))) return;
  if (/^chart\./.test(path)) markEdited(sl);
  setP(sl, path, v); renderAll(true); if (S.tab === 'slides' || S.tab === 'design') renderPane(); save(); toast('슬라이드 문구를 고쳤습니다.');
 }
